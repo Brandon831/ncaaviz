@@ -99,7 +99,8 @@ def build_season(S, R, rows, league, outdir, conf_names):
 
     confs = {str(int(c)): conf_names.get(int(c), {'name': f'Conference {int(c)}', 'short': f'Conf. {int(c)}', 'unnamed': 1}) for c in sorted(set(d1.conf_id))}
     payload = {'season': S.year, 'label': label(S.year), 'asof': asof, 'games': int(len(done)), 'rated': int(rows.game_id.nunique()),
-               'model': {'avg': r2(R['avg']), 'home': r2(R['home']), 'pace': r2(R['pace']), 'sigma': ratings.SIGMA, 'lambda': ratings.LAMBDA, 'carry': ratings.CARRY},
+               'model': {'avg': r2(R['avg']), 'home': r2(R['home']), 'pace': r2(R['pace']), 'sigma': ratings.SIGMA, 'lambda': ratings.LAMBDA, 'carry': ratings.CARRY,
+                         'paceGames': ratings.LAMBDA_PACE},
                'confs': confs, 'teams': teams, 'grid': grid}
 
     os.makedirs(outdir, exist_ok=True)
@@ -126,7 +127,8 @@ def build_season(S, R, rows, league, outdir, conf_names):
         games, opps = [], {}
         for g in by_games.get(tid, tg.iloc[0:0]).itertuples():
             o = int(g.opp)
-            if o not in d1ids and o in info.index: opps[str(o)] = {'short': info.short[o], 'abbr': info.abbr[o]}
+            if o <= 0: opps[str(o)] = {'short': 'To be decided', 'abbr': 'TBD'}      # ESPN's id for a side of a bracket not yet known
+            elif o not in d1ids and o in info.index: opps[str(o)] = {'short': info.short[o], 'abbr': info.abbr[o]}
             row = {'d': g.date, 'o': o, 's': g.site}
             if g.done: row['r'] = [int(g.pf), int(g.pa)]
             if g.done and g.ot: row['ot'] = int(g.ot)
@@ -155,16 +157,17 @@ def main():
 
     notes = []
     # the season before the first one shown is read for its ratings only: they are where the first one's ratings start
-    before = src.load_season(a.raw, a.league, shown[0] - 1, shots=False)
+    before = src.load_season(a.raw, a.league, shown[0] - 1, shots=False, settle=refresh)
     R = ratings.fit(ratings.game_rows(before, L), prior=None)
     conf_names = dict(before.confs)
     docs = os.path.dirname(os.path.abspath(a.out)); data = os.path.join(docs, 'data')
     if os.path.isdir(data): shutil.rmtree(data)
     payloads = {}
     for y in shown:
-        S = src.load_season(a.raw, a.league, y, refresh=refresh and y == cur)
+        S = src.load_season(a.raw, a.league, y, refresh=refresh and y == cur, settle=refresh)
         rows = ratings.game_rows(S, L)
-        R = ratings.fit(rows, prior=R)
+        # every Division I team is rated, one that has not played yet at its starting point
+        R = ratings.fit(rows, prior=R, teams=set(S.teams[S.teams.division == 'D1'].team_id))
         conf_names.update(S.confs)
         payloads[y] = build_season(S, R, rows, a.league, os.path.join(data, str(y)), conf_names)
         p = payloads[y]

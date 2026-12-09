@@ -29,8 +29,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: raw
-          key: raw-seasons-v1-${{ hashFiles('source_espn.py') }}
-          restore-keys: raw-seasons-v1-
+          key: raw-seasons-v1-${{ hashFiles('source_espn.py') }}-none
+          restore-keys: |
+            raw-seasons-v1-${{ hashFiles('source_espn.py') }}-
+            raw-seasons-v1-
       - name: Build the dashboard
         run: python ncaa_build.py --raw raw --out docs/index.html
       - name: Check the built page

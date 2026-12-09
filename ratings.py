@@ -10,18 +10,23 @@ floor, fitted to every game between two Division I teams at once:
 and a pace rating the same way (possessions per 40 minutes = average + pace(A) + pace(B)). A game against a team from another
 division counts in the record and nowhere here.
 
-Two things keep a short season honest. Every rating is pulled toward a starting point with the weight of `LAMBDA` possessions (about
-two games), so a team that has played three games is not rated on three games alone. And the starting point is the team's rating of
-the season before, scaled by `CARRY`, not zero: a team new to Division I, or with no season before, starts at average.
-`rating_test.py` measures both choices on games the fit did not see; the numbers here are the ones it supports.
+Three things keep a short season honest. Every offense and defense rating is pulled toward a starting point with the weight of
+`LAMBDA` possessions (about two games), so a team that has played three games is not rated on three games alone. The starting point
+is the team's rating of the season before, scaled by `CARRY`, not zero: a team new to Division I, or with no season before, starts
+at average, and a team that has not played yet is rated at its starting point. And the home edge is pulled toward last season's
+with the weight of `LAMBDA_HOME` possessions: in November the good teams are at home to the weak ones, and a home edge fitted
+freely takes the credit (it comes out three or four times too large in the first week). Pace is pulled toward the average pace
+with the weight of `LAMBDA_PACE` games and carries nothing over.
+`rating_test.py` measures these choices on games the fit did not see; the numbers here are the ones it supports.
 """
 import math
 import numpy as np, pandas as pd
 
 LAMBDA = 150.0     # possessions of pull toward the starting point, for offense and for defense
+LAMBDA_HOME = 150000.0   # possessions of pull on the home edge toward last season's (a season has about 700,000 away from neutral floors)
 LAMBDA_PACE = 3.0  # games of pull toward average pace
 CARRY = 0.5        # share of last season's offense and defense rating a team starts from
-SIGMA = 11.5       # spread, in points, of final margins about the predicted margin (rating_test.py measures it)
+SIGMA = 11.7       # spread, in points, of final margins about the predicted margin (rating_test.py measures it)
 FT_POSS = 0.475    # share of free throws that end a possession (the usual college figure)
 
 
@@ -46,12 +51,13 @@ def game_rows(S, league):
                          'eff': 100.0 * tb.pts.values / tb.p.values, 'pace': tb.p.values * 40.0 / minutes.values})
 
 
-def fit(rows, lam=LAMBDA, lam_pace=LAMBDA_PACE, prior=None, carry=CARRY):
+def fit(rows, lam=LAMBDA, lam_pace=LAMBDA_PACE, prior=None, carry=CARRY, lam_home=LAMBDA_HOME, teams=None):
     """The ratings from a table of game rows. `prior` is a fit of the season before (or None): its offense and defense ratings, times
-    `carry`, are where each team starts. Returns {'avg', 'home', 'pace', 'teams': {id: {'off', 'def', 'pace', 'n'}}} where off and def
-    are points per 100 possessions above average (a good defense is positive), pace is possessions per 40 minutes above average, and
-    n is the number of games fitted."""
-    teams = sorted(set(rows.team) | set(rows.opp)); ix = {t: i for i, t in enumerate(teams)}; n = len(teams)
+    `carry`, are where each team starts, and its home edge is where the home edge starts. `teams` names teams to rate even if they
+    have no game in `rows` yet (they get their starting point). Returns {'avg', 'home', 'pace', 'teams': {id: {'off', 'def', 'pace',
+    'n'}}} where off and def are points per 100 possessions above average (a good defense is positive), pace is possessions per 40
+    minutes above average, and n is the number of games fitted."""
+    teams = sorted(set(rows.team) | set(rows.opp) | set(teams or [])); ix = {t: i for i, t in enumerate(teams)}; n = len(teams)
     if not n: return {'avg': 0.0, 'home': 0.0, 'pace': 0.0, 'teams': {}}
     po = np.zeros(n); pd_ = np.zeros(n)
     if prior:
@@ -59,11 +65,12 @@ def fit(rows, lam=LAMBDA, lam_pace=LAMBDA_PACE, prior=None, carry=CARRY):
             r = prior['teams'].get(t)
             if r: po[i] = carry * r['off']; pd_[i] = carry * r['def']
     a = rows.team.map(ix).values; b = rows.opp.map(ix).values; w = rows.poss.values.astype(float); m = len(rows)
-    # unknowns: average, home edge, then each team's offense and defense as a distance from its starting point
+    # unknowns: average, home edge, then each team's offense and defense, each as a distance from its starting point
+    h0 = float(prior['home']) if prior else 0.0
     X = np.zeros((m, 2 + 2 * n)); r = np.arange(m)
     X[:, 0] = 1; X[:, 1] = rows['loc'].values; X[r, 2 + a] = 1; X[r, 2 + n + b] = -1
-    y = rows.eff.values - (po[a] - pd_[b])
-    P = np.zeros(2 + 2 * n); P[2:] = lam
+    y = rows.eff.values - (po[a] - pd_[b]) - h0 * rows['loc'].values
+    P = np.zeros(2 + 2 * n); P[2:] = lam; P[1] = lam_home if prior else 0.0
     XtW = X.T * w
     beta = np.linalg.solve(XtW @ X + np.diag(P) + 1e-9 * np.eye(2 + 2 * n), XtW @ y)
     off = po + beta[2:2 + n]; de = pd_ + beta[2 + n:]
@@ -78,7 +85,7 @@ def fit(rows, lam=LAMBDA, lam_pace=LAMBDA_PACE, prior=None, carry=CARRY):
     tb = np.linalg.solve(Z.T @ Z + np.diag(Q) + 1e-9 * np.eye(1 + n), Z.T @ g.pace.values)
     pace = tb[1:]; tau = tb[0] + 2 * pace.mean(); pace = pace - pace.mean()
     games = rows.groupby('team').size()
-    return {'avg': float(avg), 'home': float(beta[1]), 'pace': float(tau),
+    return {'avg': float(avg), 'home': float(h0 + beta[1]), 'pace': float(tau),
             'teams': {t: {'off': float(off[i]), 'def': float(de[i]), 'pace': float(pace[i]), 'n': int(games.get(t, 0))} for t, i in ix.items()}}
 
 

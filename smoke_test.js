@@ -70,7 +70,9 @@ const shotsReady = () => rows('#sh-zones table') === 6;
   const r0 = $('input[name=rt-cols][value=ratings]'); r0.checked = true; r0.dispatchEvent(new w.Event('change', { bubbles: true }));
   // the default order is by net rating, best first, and the place printed at the left is that order
   click($('#rt-table .sortbtn[data-k="net"]')); if ($('#rt-table tbody tr td').textContent !== '1') click($('#rt-table .sortbtn[data-k="net"]'));
-  const places = $$('#rt-table tbody tr').map(tr => +tr.cells[0].textContent); if (places.some((p, i) => p !== i + 1)) fail('sorted by net rating, the places are not 1, 2, 3...');
+  // teams level on net rating share a place, and the next place is skipped: 1, 2, 2, 4
+  const places = $$('#rt-table tbody tr').map(tr => +tr.cells[0].textContent); if (places.some((p, i) => p !== i + 1 && !(i && p === places[i - 1]))) fail('sorted by net rating, the places are not in order');
+  const tied = L.teams.filter(t => L.teams.some(u => u !== t && u.net === t.net))[0];
 
   // every season: the table, then a team and its shots
   let teamsOpened = 0, playersOpened = 0;
@@ -88,6 +90,7 @@ const shotsReady = () => rows('#sh-zones table') === 6;
       teamsOpened++;
       if ($('#tm-name').textContent !== t.name) fail(y + ': the Team tab shows ' + $('#tm-name').textContent + ', not ' + t.name);
       if ($$('#tm-tiles .tile').length !== 6) fail(y + ' ' + t.short + ': ' + $$('#tm-tiles .tile').length + ' tiles');
+      if (parseInt($('#tm-tiles .tile i').textContent, 10) !== t.rank) fail(y + ' ' + t.short + ': place ' + t.rank + ' on Ratings, "' + $('#tm-tiles .tile i').textContent + '" on its own page');
       const T = app.store.team[y + '/' + t.id];
       if (rows('#tm-sched table') !== T.games.length) fail(y + ' ' + t.short + ': ' + rows('#tm-sched table') + ' schedule rows for ' + T.games.length + ' games');
       scan(y + ' ' + t.short);
@@ -105,17 +108,39 @@ const shotsReady = () => rows('#sh-zones table') === 6;
   }
   change($('#sh-season'), String(cur)); await until(() => shotsReady() && app.state.season === cur, 'the season in progress again');
 
+  // two teams level on net rating have the same place on Ratings and on their own pages
+  if (tied) { app.state.team = tied.id; app.show('team'); await until(teamReady, 'a team level with another'); if (parseInt($('#tm-tiles .tile i').textContent, 10) !== tied.rank) fail(tied.short + ' is level with another team: place ' + tied.rank + ' on Ratings, "' + $('#tm-tiles .tile i').textContent + '" on its page'); }
+
+  // Back returns to where the reader was: Ratings, a team, a player's chart, then back twice
+  click($('#tab-ratings')); const bt = $('#rt-table [data-team]'); click(bt); await until(teamReady, 'a team before going back');
+  const bp = $('#tm-ptable [data-pid]');
+  if (bp) {
+    click(bp); await until(() => shown() === 'shots' && shotsReady(), 'a player before going back');
+    w.history.back(); if (await until(() => shown() === 'team' && String(app.state.team) === bt.getAttribute('data-team'), 'Back to return to the team')) await until(teamReady, 'the team after Back');
+    w.history.back(); await until(() => shown() === 'ratings', 'Back to return to Ratings');
+  }
+
   // a team with nothing in its file yet must still give a page: empty every list of one team and open it
   const some = L.teams[3], file = await (await w.fetch('data/' + cur + '/team-' + some.id + '.json')).json();
   app.store.team[cur + '/' + some.id] = { id: some.id, season: cur, games: [], opps: {}, players: [], shots: [], against: [] };
   app.state.team = some.id; app.show('team'); await until(() => $('#tm-sched table') && $('#tm-ptable'), 'a team with an empty file'); scan('a team with no games');
   app.state.who = 'team'; app.show('shots'); await until(shotsReady, 'the shot chart of a team with no shots'); scan('a team with no shots');
+  // a coming game against a side not yet decided (ESPN's id for it is below zero), and one against a team from another division
+  app.store.team[cur + '/' + some.id] = { id: some.id, season: cur, games: [{ d: '2099-03-20', o: -2, s: 'N', n: 'A bracket' }, { d: '2099-03-21', o: 987654, s: 'H' }], opps: { '-2': { short: 'To be decided', abbr: 'TBD' }, '987654': { short: 'Elsewhere', abbr: 'ELS' } }, players: [], shots: [], against: [] };
+  app.show('team'); await until(() => rows('#tm-sched table') === 2, 'a schedule with an undecided opponent'); scan('an undecided opponent');
+  if (!/To be decided/.test($('#tm-sched').textContent) || /Team -2/.test($('#tm-sched').textContent)) fail('an undecided opponent is not named "To be decided"');
   app.store.team[cur + '/' + some.id] = file;
 
   // the search box, the favorite button, the keyboard, the address bar
   const target = L.teams[10]; $('#mast-q').value = target.short; $('#mast-q').dispatchEvent(new w.Event('change', { bubbles: true }));
   await until(() => shown() === 'team' && $('#tm-name').textContent === target.name && teamReady(), 'the search box to open ' + target.short);
   click($('#tm-fav')); if (w.localStorage.getItem('ncaa-fav') !== String(target.id)) fail('the favorite button did not store the team');
+  // a name nobody has: the box says so and nothing moves; part of a name, typed with a straight apostrophe or without capitals, finds a team
+  $('#mast-q').value = 'zzzz no such team'; $('#mast-q').dispatchEvent(new w.Event('change', { bubbles: true }));
+  if (!$('.mast-search').classList.contains('miss') || $('#tm-name').textContent !== target.name) fail('a name that matches no team was not refused');
+  const part = L.teams.filter(t => /\s/.test(t.short) && L.teams.filter(u => u.short.toLowerCase().indexOf(t.short.split(' ').pop().toLowerCase()) >= 0).length === 1)[0];
+  if (part) { $('#mast-q').value = part.short.split(' ').pop().toLowerCase(); $('#mast-q').dispatchEvent(new w.Event('change', { bubbles: true })); await until(() => $('#tm-name').textContent === part.name && teamReady(), 'the search box to find ' + part.short + ' by the last word of its name'); }
+  $('#mast-q').value = target.short; $('#mast-q').dispatchEvent(new w.Event('change', { bubbles: true })); await until(() => $('#tm-name').textContent === target.name && teamReady(), 'the search box again');
   click($('#tab-ratings')); if ($$('#rt-table tr.fav').length !== 1) fail('the favorite team’s row is not marked');
   const first = $('#rt-table [data-team]'), firstId = first.getAttribute('data-team'); key(first, 'Enter');
   await until(() => shown() === 'team' && String(app.state.team) === firstId && teamReady(), 'Enter on a team’s name');
@@ -126,7 +151,7 @@ const shotsReady = () => rows('#sh-zones table') === 6;
   for (const [hash, test, what] of [['#team?t=' + target.id + '&s=' + old, () => shown() === 'team' && app.state.season === old && $('#tm-name').textContent.length > 1 && teamReady(), 'a team in an earlier season by address'],
                                     ['#shots?t=' + target.id + '&p=opp&v=shots', () => shown() === 'shots' && app.state.who === 'opp' && app.state.view === 'shots' && shotsReady(), 'a defense chart by address'],
                                     ['#ratings?c=' + confs[0] + '&v=factors', () => shown() === 'ratings' && app.state.cols === 'factors' && rows('#rt-table') > 0 && rows('#rt-table') < 40, 'a conference by address'],
-                                    ['#team?t=999999999', () => shown() === 'team' && teamReady(), 'a team that does not exist by address'],
+                                    ['#team?t=999999999', () => shown() === 'team' && teamReady() && !$('#tm-swap').hidden && $('#tm-swap').textContent.length > 20, 'a team that does not exist by address, with a note saying so'],
                                     ['#shots?t=' + target.id + '&p=1', () => shown() === 'shots' && app.state.who === 'team' && shotsReady(), 'a player that does not exist by address'],
                                     ['#about', () => shown() === 'about' && $('#about-body').textContent.length > 800, 'About by address']]) {
     w.location.hash = hash; await wait(30); if (await until(test, what)) scan(what);

@@ -8,7 +8,7 @@ const page = process.argv[2]; if (!page) { console.log('usage: node render_test.
 const root = path.dirname(path.resolve(page)), html = fs.readFileSync(page, 'utf8');
 const problems = []; const fail = m => { problems.push(m); console.log('PROBLEM:', m); };
 const vc = new VirtualConsole(); vc.on('jsdomError', e => fail('jsdom: ' + (e && e.message)));
-let log = [];
+let log = [], width = 628;      // the width the page finds for the chart: a desk, or 330 for a phone
 const surfaces = new WeakMap();
 const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, url: 'https://example.test/index.html', beforeParse(w) {
   function surface(el) { let s = surfaces.get(el); if (!s) { s = createCanvas(el.width || 300, el.height || 150); surfaces.set(el, s); } return s; }
@@ -26,7 +26,7 @@ const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true
   w.HTMLCanvasElement.prototype.pixels = function () { const s = surface(this); return s.getContext('2d').getImageData(0, 0, s.width, s.height).data; };
   w.fetch = url => new Promise(res => fs.readFile(path.join(root, String(url).split('?')[0]), 'utf8', (e, t) => e ? res({ ok: false, status: 404, json: () => Promise.reject(e) }) : res({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(t)) })));
   w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} }); w.scrollTo = () => {};
-  Object.defineProperty(w.HTMLElement.prototype, 'clientWidth', { get() { return 628; } });
+  Object.defineProperty(w.HTMLElement.prototype, 'clientWidth', { get() { return width; } });
   w.addEventListener('error', e => fail('script error: ' + (e.error && e.error.stack || e.message)));
   w.addEventListener('unhandledrejection', e => fail('unhandled rejection: ' + (e.reason && e.reason.stack || e.reason)));
 } });
@@ -45,9 +45,10 @@ const flat = a => a.reduce((o, v) => o.concat(Array.isArray(v) ? flat(v) : [v]),
   const none = T.players.filter((p, j) => !counts[j])[0];
   const views = [['team-zones', 'team', 'zones'], ['team-shots', 'team', 'shots'], ['defense-zones', 'opp', 'zones'], ['player-zones', player.id, 'zones'], ['player-shots', player.id, 'shots']];
   if (none) views.push(['no-shots', none.id, 'zones']);
+  views.push(['phone-zones', 'team', 'zones', 330], ['phone-shots', player.id, 'shots', 330]);
   let checked = 0;
-  for (const [name, who, view] of views) {
-    log = []; app.state.team = team.id; app.state.who = who; app.state.view = view; app.state.last = null; app.show('shots');
+  for (const [name, who, view, wide] of views) {
+    width = wide || 628; log = []; app.state.team = team.id; app.state.who = who; app.state.view = view; app.state.last = null; app.show('shots');
     if (!await until(() => app.state.last && d.querySelectorAll('#sh-zones tbody tr').length === 6, name)) continue;
     const cv = d.getElementById('court');
     const nums = log.map(c => [c[0], flat(c[1]).filter(v => typeof v === 'number')]);
@@ -55,7 +56,8 @@ const flat = a => a.reduce((o, v) => o.concat(Array.isArray(v) ? flat(v) : [v]),
     if (badCmd.length) fail(name + ': ' + badCmd.length + ' drawing commands carry NaN or Infinity, the first is ' + badCmd[0][0] + '(' + badCmd[0][1].join(', ') + ')');
     const paths = log.filter(c => /^(moveTo|lineTo|arc|rect|fillRect|strokeRect)$/.test(c[0])).length, texts = log.filter(c => c[0] === 'fillText').length;
     if (paths < 15) fail(name + ': only ' + paths + ' path commands: the court was not drawn');
-    if (view === 'zones' && texts !== 12) fail(name + ': ' + texts + ' labels drawn, expected 12 (a percentage and a count in each of six places)');
+    // a desk chart writes a percentage and a count in each of six places; a phone's leaves the count out of the two corners and the rim
+    if (view === 'zones' && texts !== (wide ? 9 : 12)) fail(name + ': ' + texts + ' labels drawn, expected ' + (wide ? 9 : 12));
     if (view === 'shots' && who !== 'opp' && app.state.last.shots.length && log.filter(c => c[0] === 'arc').length < app.state.last.shots.length - app.state.last.tl.far) fail(name + ': fewer dots than shots');
     const px = cv.pixels(); const seen = new Set(); for (let i = 0; i < px.length; i += 4 * 97) seen.add(px[i] + ',' + px[i + 1] + ',' + px[i + 2] + ',' + px[i + 3]);
     if (seen.size < 3) fail(name + ': the picture is blank (' + seen.size + ' colors)');

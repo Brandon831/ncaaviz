@@ -2,7 +2,7 @@
 Where the data comes from: ESPN's play-by-play, box scores and schedules for college basketball, republished every day as parquet
 files by the sportsdataverse project (github.com/sportsdataverse/sportsdataverse-data, the same source the NBA dashboard uses).
 
-This is the only module that knows ESPN's column names. It turns one season's four files into five plain tables (`Season`, below),
+This is the only module that knows ESPN's column names. It turns one season's four files into six plain tables (`Season`, below),
 and everything else in the build reads those tables. A second source, for a division ESPN does not cover, is a second module with
 the same `load_season` that returns the same tables; the build does not need to know which one filled them.
 
@@ -10,7 +10,7 @@ What ESPN covers: every game that involves a Division I team. A school from anot
 of times a season, so a team's division is read from the data: a team ESPN files under a conference is Division I ('D1'), any other
 team is 'other'. There are no games between two such teams here.
 """
-import os, sys, time, urllib.request, urllib.error
+import datetime, os, sys, time, urllib.request, urllib.error
 from collections import namedtuple
 import numpy as np, pandas as pd
 
@@ -71,21 +71,25 @@ def download(url, local, tries=3):
 
 
 _REFRESHED = set()   # files downloaded afresh in this run
-def fetch(raw, league, kind, y, refresh=False):
+def fetch(raw, league, kind, y, refresh=False, settle=False):
     """The local path of one source file, downloading it if it is not in raw/ (or again, with refresh, for the season in progress).
-    A refresh that fails keeps the copy from the last run and says so: the page is then rebuilt on yesterday's data."""
+    A refresh that fails keeps the copy from the last run and says so: the page is then rebuilt on yesterday's data.
+    With settle, a copy of a finished season that was downloaded while that season was still being played (before July of the year
+    it ended) is downloaded once more: raw/ is kept between runs, and without this the season that has just ended would stay as it
+    stood on the day its copy was made."""
     L = LEAGUES[league]
     name = {'pbp': f'play_by_play_{y}.parquet', 'box': f'player_box_{y}.parquet', 'tbox': f'team_box_{y}.parquet', 'sched': L['sched'].format(y=y)}[kind]
     tag = L['tag'] + {'pbp': '_pbp', 'box': '_player_boxscores', 'tbox': '_team_boxscores', 'sched': '_schedules'}[kind]
     local = os.path.join(raw, f'{league}-{kind}{y}.parquet')
     have = os.path.exists(local)
-    if (refresh and local not in _REFRESHED) or not have:
+    early = have and settle and datetime.date.fromtimestamp(os.path.getmtime(local)) < datetime.date(y, 7, 1) <= datetime.date.today()
+    if ((refresh or early) and local not in _REFRESHED) or not have:
         os.makedirs(raw, exist_ok=True)
         try:
             download(f'{RELEASES}/{tag}/{name}', local)
             _REFRESHED.add(local)
         except Exception as e:
-            if not (refresh and have) or (isinstance(e, urllib.error.HTTPError) and e.code == 404): raise
+            if not ((refresh or early) and have) or (isinstance(e, urllib.error.HTTPError) and e.code == 404): raise
             print(f'::warning::could not refresh {name} ({e}); using the copy from the last run')
     return local
 
@@ -97,6 +101,16 @@ def _hex(v):
 
 def _int(s, default=0):
     return pd.to_numeric(s, errors='coerce').fillna(default).astype(int)
+
+
+def _text(s):
+    """Names as the page prints them: trimmed, with a typographic apostrophe where ESPN types a straight one (St John's, Men's)."""
+    return s.fillna('').astype(str).str.strip().str.replace("'", '\u2019', regex=False)
+
+
+def _col(d, name, default=0):
+    """A column that not every season's file has (the poll ranks are missing before 2022-23)."""
+    return d[name] if name in d.columns else pd.Series(default, index=d.index)
 
 
 def season_ready(raw, league, y, refresh=True):
@@ -113,22 +127,22 @@ def season_ready(raw, league, y, refresh=True):
         raise
 
 
-def load_season(raw, league, y, refresh=False, shots=True):
+def load_season(raw, league, y, refresh=False, shots=True, settle=False):
     """Season y (the year it ends: 2026 is 2025-26) as the tables described above. With shots=False the play-by-play, by far the
     largest file, is neither downloaded nor read, and the shots table is empty: the ratings need only the other three files."""
     L = LEAGUES[league]
-    s = pd.read_parquet(fetch(raw, league, 'sched', y, refresh))
+    s = pd.read_parquet(fetch(raw, league, 'sched', y, refresh, settle))
     s = s.drop_duplicates('game_id')
     done = s.status_type_completed.fillna(False).astype(bool)
     games = pd.DataFrame({
         'game_id': _int(s.game_id), 'date': s.game_date.astype(str).str[:10], 'start': s.date.astype(str),
         'phase': np.where(_int(s.season_type, 2) == 3, 'post', 'regular'), 'tournament': (s.type_abbreviation.astype(str) == 'TRNMNT').values,
-        'note': s.notes_headline.fillna('').astype(str), 'neutral': s.neutral_site.fillna(False).astype(bool).values,
+        'note': _text(s.notes_headline), 'neutral': s.neutral_site.fillna(False).astype(bool).values,
         'conf_game': (s.conference_competition.fillna(False).astype(bool) & (s.type_abbreviation.astype(str) != 'TRNMNT')).values,
         'completed': done.values, 'home_id': _int(s.home_id), 'away_id': _int(s.away_id),
         'home_pts': np.where(done, _int(s.home_score), 0), 'away_pts': np.where(done, _int(s.away_score), 0),
         'ot': np.where(done, np.maximum(_int(s.status_period, L['periods']) - L['periods'], 0), 0),
-        'home_rank': _int(s.home_current_rank).where(lambda r: r.between(1, 25), 0), 'away_rank': _int(s.away_current_rank).where(lambda r: r.between(1, 25), 0),
+        'home_rank': _int(_col(s, 'home_current_rank')).where(lambda r: r.between(1, 25), 0), 'away_rank': _int(_col(s, 'away_current_rank')).where(lambda r: r.between(1, 25), 0),
     })[GAME_COLS].sort_values(['date', 'start', 'game_id']).reset_index(drop=True)
     # a completed game with no score, or with a tie, is not a result
     bad = games.completed & ((games.home_pts <= 0) | (games.away_pts <= 0) | (games.home_pts == games.away_pts))
@@ -146,7 +160,7 @@ def load_season(raw, league, y, refresh=False, shots=True):
     conf = t[t.conf_id > 0].groupby('team_id').conf_id.agg(lambda v: int(v.iloc[-1]))
     t = t.drop_duplicates('team_id', keep='last').drop(columns='date')
     t['conf_id'] = t.team_id.map(conf).fillna(0).astype(int)
-    for c in ('abbr', 'short', 'name', 'mascot'): t[c] = t[c].fillna('').astype(str).str.strip()
+    for c in ('abbr', 'short', 'name', 'mascot'): t[c] = _text(t[c])
     t['short'] = t.short.where(t.short != '', t.name); t['abbr'] = t.abbr.where(t.abbr != '', t.short.str.upper().str[:4])
     t['color'] = t.color.map(_hex); t['alt_color'] = t.alt_color.map(_hex)
     t['division'] = np.where(t.conf_id > 0, 'D1', 'other')
@@ -156,10 +170,10 @@ def load_season(raw, league, y, refresh=False, shots=True):
     confs = {}
     g = s[s.groups_id.notna()] if 'groups_id' in s.columns else s.iloc[0:0]
     for cid, name, short in zip(_int(g.groups_id), g.groups_name.astype(str), g.groups_short_name.astype(str)):
-        if cid > 0 and cid not in confs: confs[int(cid)] = {'name': name, 'short': short}
+        if cid > 0 and cid not in confs: confs[int(cid)] = {'name': name.replace("'", '\u2019'), 'short': short.replace("'", '\u2019')}
 
     ok = set(games[games.completed].game_id)
-    tb = pd.read_parquet(fetch(raw, league, 'tbox', y, refresh))
+    tb = pd.read_parquet(fetch(raw, league, 'tbox', y, refresh, settle))
     tov = tb.total_turnovers if 'total_turnovers' in tb.columns else tb.turnovers
     team_box = pd.DataFrame({
         'game_id': _int(tb.game_id), 'team_id': _int(tb.team_id), 'opp_id': _int(tb.opponent_team_id), 'pts': _int(tb.team_score),
@@ -169,10 +183,10 @@ def load_season(raw, league, y, refresh=False, shots=True):
         'ast': _int(tb.assists), 'stl': _int(tb.steals), 'blk': _int(tb.blocks), 'pf': _int(tb.fouls)})[TBOX_COLS]
     team_box = team_box[team_box.game_id.isin(ok)].drop_duplicates(['game_id', 'team_id']).reset_index(drop=True)
 
-    b = pd.read_parquet(fetch(raw, league, 'box', y, refresh))
+    b = pd.read_parquet(fetch(raw, league, 'box', y, refresh, settle))
     b = b[(b.did_not_play.fillna(False) == False) & (pd.to_numeric(b.minutes, errors='coerce').fillna(0) > 0) & b.athlete_id.notna()]
     player_box = pd.DataFrame({
-        'game_id': _int(b.game_id), 'team_id': _int(b.team_id), 'athlete_id': _int(b.athlete_id), 'name': b.athlete_display_name.fillna('').astype(str),
+        'game_id': _int(b.game_id), 'team_id': _int(b.team_id), 'athlete_id': _int(b.athlete_id), 'name': _text(b.athlete_display_name),
         'pos': b.athlete_position_abbreviation.fillna('').astype(str), 'jersey': b.athlete_jersey.fillna('').astype(str),
         'starter': b.starter.fillna(False).astype(bool).values, 'min': _int(b.minutes), 'pts': _int(b.points), 'fgm': _int(b.field_goals_made),
         'fga': _int(b.field_goals_attempted), 'fg3m': _int(b.three_point_field_goals_made), 'fg3a': _int(b.three_point_field_goals_attempted),
@@ -184,7 +198,7 @@ def load_season(raw, league, y, refresh=False, shots=True):
         return Season(y, games, teams, confs, team_box, player_box, pd.DataFrame({c: [] for c in SHOT_COLS}))
     # Shots. ESPN's raw location is in feet: x across the court (0 to 50), y from the hoop toward midcourt (the hoop is at y = 0,
     # behind it is negative). A location off the court (ESPN writes -214748340 when it has none) is left out.
-    p = pd.read_parquet(fetch(raw, league, 'pbp', y, refresh), columns=['game_id', 'type_text', 'text', 'scoring_play', 'score_value',
+    p = pd.read_parquet(fetch(raw, league, 'pbp', y, refresh, settle), columns=['game_id', 'type_text', 'text', 'scoring_play', 'score_value',
                                                                          'coordinate_x_raw', 'coordinate_y_raw', 'team_id', 'athlete_id_1'])
     p = p[p.type_text.isin(SHOT_TYPES) & p.team_id.notna()]
     x = pd.to_numeric(p.coordinate_x_raw, errors='coerce'); yy = pd.to_numeric(p.coordinate_y_raw, errors='coerce') + HOOP
