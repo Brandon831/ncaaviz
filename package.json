@@ -1,0 +1,6 @@
+{
+  "name": "ncaa-dashboard",
+  "private": true,
+  "description": "Test harness dependencies for the college basketball dashboard (the page itself has no build step). Exact versions are in package-lock.json; install with npm ci.",
+  "devDependencies": { "jsdom": "31", "@napi-rs/canvas": "1" }
+}

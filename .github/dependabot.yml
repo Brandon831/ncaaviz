@@ -1,0 +1,25 @@
+# Proposes updates to the pinned versions as pull requests, once a month, one per group below. check.yml builds the page and runs
+# the four checks on each, so an update that breaks the build shows red before anyone merges it. Nothing is updated without a merge.
+version: 2
+updates:
+  - package-ecosystem: pip               # requirements.txt: what the build runs on
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ['*']
+  - package-ecosystem: npm               # package.json and package-lock.json: what the page tests run on
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      node:
+        patterns: ['*']
+  - package-ecosystem: github-actions    # the actions the workflows use (GitHub retires old major versions)
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

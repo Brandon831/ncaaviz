@@ -1,0 +1,48 @@
+name: Check a pull request
+
+# Builds the dashboard from a pull request's code and runs the same four checks the daily job (update.yml) runs before it publishes,
+# so a change is tested before it is merged and not after. It publishes nothing and changes nothing: no deploy, no commit, and a
+# token that can only read. Keep its build and check steps in step with update.yml.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true     # a new push to the pull request replaces the run still going
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Reuse the source files the daily job has already downloaded
+        # read only: a pull request can use the cache kept by runs on main, and never writes one of its own
+        uses: actions/cache/restore@v6
+        with:
+          path: raw
+          key: raw-seasons-v1-${{ hashFiles('source_espn.py') }}
+          restore-keys: raw-seasons-v1-
+      - name: Build the dashboard
+        run: python ncaa_build.py --raw raw --out docs/index.html
+      - name: Check the built page
+        run: python check_build.py docs/index.html
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install what the page tests need
+        run: npm ci --no-audit --no-fund     # exactly the versions in package-lock.json
+      - name: Check the page's arithmetic against ratings.py
+        run: python check_ratings.py docs/index.html
+      - name: Drive every tab and fail on a runtime error
+        run: node smoke_test.js docs/index.html
+      - name: Draw the shot chart on a real canvas
+        run: node render_test.js docs/index.html

@@ -1,0 +1,145 @@
+// Drives the built page the way a reader would, without a browser: node smoke_test.js docs/index.html   (needs npm ci)
+// Every tab, every season, every sort, a spread of teams and players, the search box, the favorite button, keyboard and address-bar
+// routes. It fails (exit 1) on a script error, a rejected promise, text that reads NaN or undefined, or a link whose id is empty:
+// a name marked data-team or data-pid that would open nothing. The team files are read from disk beside the page.
+const { JSDOM, VirtualConsole } = require('jsdom'); const fs = require('fs'), path = require('path');
+const page = process.argv[2]; if (!page) { console.log('usage: node smoke_test.js docs/index.html'); process.exit(2); }
+const root = path.dirname(path.resolve(page)), html = fs.readFileSync(page, 'utf8');
+const errors = []; const fail = m => { errors.push(m); console.log('ERROR:', m); };
+const vc = new VirtualConsole(); vc.on('jsdomError', e => fail('jsdom: ' + (e && e.message))); vc.on('error', (...a) => fail('console.error: ' + a.join(' ').slice(0, 300)));
+let fetched = 0, draws = 0;
+const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, url: 'https://example.test/index.html', beforeParse(w) {
+  w.fetch = url => new Promise((res, rej) => { fetched++; fs.readFile(path.join(root, String(url).split('?')[0]), 'utf8', (e, t) => e ? res({ ok: false, status: 404, json: () => Promise.reject(e) }) : res({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(t)) })); });
+  w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} }); w.scrollTo = () => {};
+  // a drawing surface that accepts everything: render_test.js is the one that draws for real
+  const ctx = new Proxy({}, { get: (t, k) => k in t ? t[k] : () => { draws++; }, set: (t, k, v) => { t[k] = v; return true; } });
+  w.HTMLCanvasElement.prototype.getContext = () => ctx;
+  w.addEventListener('error', e => fail('script error: ' + (e.error && e.error.stack || e.message)));
+  w.addEventListener('unhandledrejection', e => fail('unhandled rejection: ' + (e.reason && e.reason.stack || e.reason)));
+} });
+process.on('unhandledRejection', e => fail('unhandled rejection: ' + (e && e.stack || e)));
+const w = dom.window, d = w.document, $ = s => d.querySelector(s), $$ = s => Array.from(d.querySelectorAll(s));
+const wait = (ms = 60) => new Promise(r => setTimeout(r, ms));
+const until = async (test, what, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (test()) return true; await wait(20); } fail('timed out waiting for ' + what); return false; };
+const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+const change = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+const shown = () => $$('[role=tabpanel]').filter(s => !s.hidden).map(s => s.id.replace('view-', ''))[0];
+let links = 0, emptyLinks = 0, scans = 0;
+function scan(where) {
+  scans++;
+  const panel = $('#view-' + shown()), text = panel.textContent;
+  const m = /\b(NaN|undefined|null|Infinity)\b/.exec(text); if (m) fail(where + ': the page reads "' + text.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, ' ') + '"');
+  panel.querySelectorAll('[data-team],[data-pid]').forEach(el => {
+    links++;
+    const t = el.getAttribute('data-team'), p = el.getAttribute('data-pid'), of = el.getAttribute('data-of');
+    if ((t !== null && !/^[1-9]\d*$/.test(t)) || (p !== null && (!/^[1-9]\d*$/.test(p) || !/^[1-9]\d*$/.test(of || '')))) { emptyLinks++; fail(where + ': a link with no usable id: ' + el.outerHTML.slice(0, 120)); }
+    if (el.tagName === 'IMG' || el.querySelector('[data-team],[data-pid]')) fail(where + ': data-team or data-pid on a picture or a container: ' + el.outerHTML.slice(0, 120));
+  });
+}
+const rows = sel => $$(sel + ' tbody tr').length;
+const teamReady = () => rows('#tm-sched table') > 0 && $('#tm-ptable') && rows('#tm-profile table') === 5;
+const shotsReady = () => rows('#sh-zones table') === 6;
+
+(async () => {
+  await wait(150);
+  const app = w.NCAA_APP; if (!app) { fail('the page did not start (no NCAA_APP)'); return done(); }
+  const META = w.eval('DATA.meta'), cur = META.current, L = app.store.league[cur];
+  console.log('page started: ' + META.name + ', seasons ' + META.seasons.join(', ') + ', ' + L.teams.length + ' teams this season');
+
+  // Ratings: the table, the conference menu, the name filter, both column sets, every sort both ways
+  if (shown() !== 'ratings') fail('the page did not open on Ratings');
+  if (rows('#rt-table') !== L.teams.length) fail('Ratings shows ' + rows('#rt-table') + ' rows for ' + L.teams.length + ' teams');
+  scan('Ratings');
+  const confs = Object.keys(L.confs);
+  for (const c of [confs[0], confs[Math.floor(confs.length / 2)], confs[confs.length - 1]]) {
+    change($('#rt-conf'), c); const want = L.teams.filter(t => String(t.conf) === c).length;
+    if (rows('#rt-table') !== want) fail('conference ' + c + ' shows ' + rows('#rt-table') + ' rows, has ' + want + ' teams'); scan('Ratings, conference ' + c);
+  }
+  change($('#rt-conf'), '');
+  $('#rt-q').value = L.teams[0].short.slice(0, 4); $('#rt-q').dispatchEvent(new w.Event('input', { bubbles: true }));
+  if (!rows('#rt-table') || rows('#rt-table') >= L.teams.length) fail('the name filter did not narrow the table'); scan('Ratings, filtered');
+  $('#rt-q').value = 'zzzz no such team'; $('#rt-q').dispatchEvent(new w.Event('input', { bubbles: true })); scan('Ratings, nothing matches');
+  $('#rt-q').value = ''; $('#rt-q').dispatchEvent(new w.Event('input', { bubbles: true }));
+  let sorts = 0;
+  for (const set of ['ratings', 'factors']) {
+    const radio = $('input[name=rt-cols][value=' + set + ']'); radio.checked = true; radio.dispatchEvent(new w.Event('change', { bubbles: true }));
+    for (const k of $$('#rt-table .sortbtn').map(b => b.getAttribute('data-k'))) for (let i = 0; i < 2; i++) { click($('#rt-table .sortbtn[data-k="' + k + '"]')); sorts++; if (rows('#rt-table') !== L.teams.length) fail('sorting by ' + k + ' lost rows'); }
+    scan('Ratings, ' + set);
+  }
+  const r0 = $('input[name=rt-cols][value=ratings]'); r0.checked = true; r0.dispatchEvent(new w.Event('change', { bubbles: true }));
+  // the default order is by net rating, best first, and the place printed at the left is that order
+  click($('#rt-table .sortbtn[data-k="net"]')); if ($('#rt-table tbody tr td').textContent !== '1') click($('#rt-table .sortbtn[data-k="net"]'));
+  const places = $$('#rt-table tbody tr').map(tr => +tr.cells[0].textContent); if (places.some((p, i) => p !== i + 1)) fail('sorted by net rating, the places are not 1, 2, 3...');
+
+  // every season: the table, then a team and its shots
+  let teamsOpened = 0, playersOpened = 0;
+  for (const y of META.seasons.slice().reverse()) {
+    click($('#tab-ratings')); change($('#rt-season'), String(y));
+    await until(() => app.store.league[y] && rows('#rt-table') >= 300, 'the ' + y + ' league table');
+    const LY = app.store.league[y]; scan('Ratings ' + y);
+    const byRank = LY.teams.slice().sort((a, b) => a.rank - b.rank), n = byRank.length;
+    for (const t of [byRank[0], byRank[n - 1], byRank[Math.floor(n / 2)], byRank[Math.floor(n / 7)], byRank[Math.floor(5 * n / 7)]]) {
+      click($('#tab-ratings'));
+      const link = $('#rt-table [data-team="' + t.id + '"]'); if (!link) { fail(y + ': no link for ' + t.short); continue; }
+      click(link);
+      if (shown() !== 'team') fail(y + ': clicking ' + t.short + ' did not open the Team tab');
+      if (!await until(teamReady, y + ' ' + t.short + '’s page')) continue;
+      teamsOpened++;
+      if ($('#tm-name').textContent !== t.name) fail(y + ': the Team tab shows ' + $('#tm-name').textContent + ', not ' + t.name);
+      if ($$('#tm-tiles .tile').length !== 6) fail(y + ' ' + t.short + ': ' + $$('#tm-tiles .tile').length + ' tiles');
+      const T = app.store.team[y + '/' + t.id];
+      if (rows('#tm-sched table') !== T.games.length) fail(y + ' ' + t.short + ': ' + rows('#tm-sched table') + ' schedule rows for ' + T.games.length + ' games');
+      scan(y + ' ' + t.short);
+      for (const k of $$('#tm-players .sortbtn').map(b => b.getAttribute('data-pk'))) { click($('#tm-players .sortbtn[data-pk="' + k + '"]')); sorts++; }
+      scan(y + ' ' + t.short + ', players sorted');
+      const pl = $('#tm-ptable [data-pid]');
+      if (pl) {
+        const pid = pl.getAttribute('data-pid'); click(pl);
+        if (shown() !== 'shots') fail(y + ' ' + t.short + ': a player’s name did not open Shot Charts');
+        if (await until(() => shotsReady() && String(app.state.who) === pid, 'the shot chart of player ' + pid)) { playersOpened++; scan(y + ' ' + t.short + ', a player’s shots'); }
+        for (const v of ['shots', 'zones']) { const rb = $('input[name=sh-view][value=' + v + ']'); rb.checked = true; rb.dispatchEvent(new w.Event('change', { bubbles: true })); await until(shotsReady, 'the ' + v + ' view'); }
+        for (const who of ['opp', 'team']) { change($('#sh-who'), who); await until(() => shotsReady() && app.state.who === who, 'shots by ' + who); scan(y + ' ' + t.short + ', shots by ' + who); }
+      } else if (T.players.length) fail(y + ' ' + t.short + ': players in the file and none in the table');
+    }
+  }
+  change($('#sh-season'), String(cur)); await until(() => shotsReady() && app.state.season === cur, 'the season in progress again');
+
+  // a team with nothing in its file yet must still give a page: empty every list of one team and open it
+  const some = L.teams[3], file = await (await w.fetch('data/' + cur + '/team-' + some.id + '.json')).json();
+  app.store.team[cur + '/' + some.id] = { id: some.id, season: cur, games: [], opps: {}, players: [], shots: [], against: [] };
+  app.state.team = some.id; app.show('team'); await until(() => $('#tm-sched table') && $('#tm-ptable'), 'a team with an empty file'); scan('a team with no games');
+  app.state.who = 'team'; app.show('shots'); await until(shotsReady, 'the shot chart of a team with no shots'); scan('a team with no shots');
+  app.store.team[cur + '/' + some.id] = file;
+
+  // the search box, the favorite button, the keyboard, the address bar
+  const target = L.teams[10]; $('#mast-q').value = target.short; $('#mast-q').dispatchEvent(new w.Event('change', { bubbles: true }));
+  await until(() => shown() === 'team' && $('#tm-name').textContent === target.name && teamReady(), 'the search box to open ' + target.short);
+  click($('#tm-fav')); if (w.localStorage.getItem('ncaa-fav') !== String(target.id)) fail('the favorite button did not store the team');
+  click($('#tab-ratings')); if ($$('#rt-table tr.fav').length !== 1) fail('the favorite team’s row is not marked');
+  const first = $('#rt-table [data-team]'), firstId = first.getAttribute('data-team'); key(first, 'Enter');
+  await until(() => shown() === 'team' && String(app.state.team) === firstId && teamReady(), 'Enter on a team’s name');
+  click($('#tm-fav')); click($('#tm-fav')); click($('#tm-fav')); if (w.localStorage.getItem('ncaa-fav') !== firstId) fail('the favorite button did not toggle');
+  const pl = $('#tm-ptable [data-pid]'); if (pl) { key(pl, ' '); await until(() => shown() === 'shots' && String(app.state.who) === pl.getAttribute('data-pid') && shotsReady(), 'Space on a player’s name'); }
+  click($('#tm-shots')); click($('#tab-team')); await until(teamReady, 'the Team tab again'); click($('#tm-shots')); await until(() => shown() === 'shots' && app.state.who === 'team' && shotsReady(), 'the Shot chart button');
+  const old = META.seasons[0];
+  for (const [hash, test, what] of [['#team?t=' + target.id + '&s=' + old, () => shown() === 'team' && app.state.season === old && $('#tm-name').textContent.length > 1 && teamReady(), 'a team in an earlier season by address'],
+                                    ['#shots?t=' + target.id + '&p=opp&v=shots', () => shown() === 'shots' && app.state.who === 'opp' && app.state.view === 'shots' && shotsReady(), 'a defense chart by address'],
+                                    ['#ratings?c=' + confs[0] + '&v=factors', () => shown() === 'ratings' && app.state.cols === 'factors' && rows('#rt-table') > 0 && rows('#rt-table') < 40, 'a conference by address'],
+                                    ['#team?t=999999999', () => shown() === 'team' && teamReady(), 'a team that does not exist by address'],
+                                    ['#shots?t=' + target.id + '&p=1', () => shown() === 'shots' && app.state.who === 'team' && shotsReady(), 'a player that does not exist by address'],
+                                    ['#about', () => shown() === 'about' && $('#about-body').textContent.length > 800, 'About by address']]) {
+    w.location.hash = hash; await wait(30); if (await until(test, what)) scan(what);
+  }
+  if (!/How well they predict/.test($('#about-body').textContent)) console.log('note: About says nothing about how the ratings predict (static/ratingtest.json was not there at build time)');
+  console.log('tabs and states read: ' + scans + ' | teams opened: ' + teamsOpened + ' | players opened: ' + playersOpened + ' | sorts: ' + sorts + ' | files fetched: ' + fetched + ' | drawing calls: ' + draws);
+  if (!draws) fail('the shot chart never drew');
+  if (teamsOpened < 5 * META.seasons.length) fail('only ' + teamsOpened + ' team pages opened');
+  done();
+})().catch(e => { fail('the test itself failed: ' + (e && e.stack || e)); done(); });
+
+function done() {
+  console.log('links by team or player id: ' + links + ', without a usable id: ' + emptyLinks);
+  console.log('\nERRORS: ' + errors.length);
+  process.exit(errors.length ? 1 : 0);
+}

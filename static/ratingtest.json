@@ -1,0 +1,50 @@
+{
+ "run": "2026-12-09",
+ "seasons": [
+  2024,
+  2025,
+  2026
+ ],
+ "games": 13504,
+ "lambda": 150.0,
+ "carry": 0.5,
+ "ratings": {
+  "miss": 9.15,
+  "right": 70.4,
+  "spread": 11.5
+ },
+ "noSchedule": {
+  "miss": 10.9,
+  "right": 68.5,
+  "spread": 12.3
+ },
+ "homeOnly": {
+  "miss": 11.64,
+  "right": 62.3,
+  "spread": 13.8
+ },
+ "best": {
+  "name": "lambda 300, carry 0.7",
+  "miss": 9.1,
+  "right": 70.3,
+  "spread": 11.4
+ },
+ "byDate": {
+  "Dec 1": {
+   "miss": 9.59,
+   "right": 74.6
+  },
+  "Jan 1": {
+   "miss": 9.17,
+   "right": 68.4
+  },
+  "Feb 1": {
+   "miss": 8.97,
+   "right": 69.7
+  },
+  "Mar 1": {
+   "miss": 8.88,
+   "right": 70.4
+  }
+ }
+}

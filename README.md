@@ -1,4 +1,184 @@
 # College basketball dashboard
 
-A dashboard for NCAA Division I men's basketball, a sibling of the NBA dashboard (`Brandon831/nbaviz`). The first version is in a
-pull request; this file is replaced by the real README when it is merged.
+A single-page dashboard for NCAA Division I men's basketball: every team rated with its schedule allowed for, a page for each team,
+and shot charts for every team and player. It is built from ESPN's play-by-play, box scores and schedules, as the
+[sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) project republishes them every day, and it is a sibling of
+the NBA dashboard (`Brandon831/nbaviz`): the same look, the same way of building, the same kind of checks.
+
+**Status: a first version.** Three views and an About tab, two seasons, men only. The repository is private and nothing is published
+yet; "Publishing" below says what it takes. "What is not here yet" lists what the NBA dashboard has and this does not.
+
+## What the page shows
+
+- **Ratings.** All of Division I (365 teams in 2025-26) in one sortable table: record, conference record, and each team's net,
+  offense and defense rating in points per 100 possessions, its pace and the strength of its schedule so far. A second set of
+  columns has the four factors, for and against. A menu narrows the table to one conference, a box filters by name. The number at
+  the left is always the team's place by net rating in all of Division I.
+- **Team.** One team in one season: a band in its colors, its ratings with its place in each, the four factors beside the Division I
+  average, where its shots come from and how opponents shoot against it, its players per game, and its schedule: results, and for
+  games still to come the margin the ratings expect and the chance to win, which add up to a projected record.
+- **Shot Charts.** A team's shots, its opponents' shots, or one player's, on a half court: by zone (made, attempted and percentage
+  in each, colored against the Division I percentage from the same zone) or shot by shot.
+- **About.** Where the data comes from, how the ratings work, and how well they predicted games they had not seen.
+
+The reader can mark one team as theirs (the star on the Team tab). It is kept in the browser, its row is gold on Ratings, and the
+Team and Shot Charts tabs open on it.
+
+## Running it
+
+    pip install -r requirements.txt
+    npm ci
+    python ncaa_build.py --raw raw --out docs/index.html
+    python check_build.py docs/index.html
+    python check_ratings.py docs/index.html
+    node smoke_test.js docs/index.html
+    node render_test.js docs/index.html
+    cd docs && python -m http.server        # then open http://localhost:8000
+
+The first build downloads 150 to 200 MB into `raw/` (the play-by-play of a season is about 90 MB) and takes a few minutes. Later
+builds take about ten seconds plus a fresh download of the season in progress; `--no-refresh` uses the copy already in `raw/`.
+The page has to be opened from a web address, not from the file: it fetches each team's file when asked.
+
+| Option | What it does |
+|---|---|
+| `--raw DIR` | where the source files are kept between runs |
+| `--out FILE` | the page; the data files go in `data/` beside it |
+| `--seasons N` | how many seasons to show, ending with the one in progress (default 2) |
+| `--current YEAR` | the season in progress, as the year it ends, if the build should not find it itself |
+| `--no-refresh` | do not download the season in progress again |
+| `--league mbb` | which competition; `mbb` is the only one built so far |
+
+## How it is put together
+
+| File | What it is |
+|---|---|
+| `source_espn.py` | The only module that knows ESPN's file and column names. `load_season` returns one season as six plain tables. |
+| `ratings.py` | The schedule-adjusted ratings: `fit` and `predict`, and the four constants they use. |
+| `ncaa_build.py` | Reads the seasons, fits the ratings, writes the page and the data files. |
+| `template.html` | The page: HTML, CSS and two inline scripts. |
+| `check_build.py`, `check_ratings.py`, `smoke_test.js`, `render_test.js` | The four checks. |
+| `rating_test.py` | Tests the ratings on games they have not seen. Run by hand. |
+| `static/ratingtest.json` | The last result of that test, which the About tab quotes. |
+| `page_shots.js` | Screenshots of the built page, for a person or the verifier agent. |
+| `.github/workflows/` | `check.yml` (every pull request) and `update.yml` (the scheduled build and publish). |
+| `CLAUDE.md`, `.claude/` | The operating manual for Claude Code, the session-start hook and the `verifier` agent. |
+
+### Why the page is in pieces
+
+The NBA dashboard is one file with 30 teams in it. Division I has 365 teams, about 6,300 games and 740,000 shots a season, so the
+page carries only the league table of the season in progress (about 200 KB with the page itself) and everything else is fetched
+when asked for:
+
+    docs/index.html                     the page, with the league table of the season in progress
+    docs/data/<year>/league.json        a season's league table: the model, the conferences, every team's ratings and four factors,
+                                        and Division I's shots on a one-foot grid
+    docs/data/<year>/team-<id>.json     one team: its games, its players' totals, its shots and its opponents' shots (about 35 KB
+                                        for a full season)
+
+Two seasons are 732 files and 19 MB. A team is its ESPN id, a number.
+
+### The tables every source returns
+
+`source_espn.py` turns ESPN's files into six tables, and the rest of the build reads only those. The column lists at the top of the
+file are the contract.
+
+| Table | One row per | Notes |
+|---|---|---|
+| `games` | game | date, site, whether it counts in the conference standings, whether it is postseason, the score, overtimes, poll ranks |
+| `teams` | team seen that season | names, colors, conference, and `division`: `D1` or `other` |
+| `confs` | conference | its name and short name |
+| `team_box` | team per finished game | the box score totals the ratings and four factors use |
+| `player_box` | player who played, per game | the usual box score line |
+| `shots` | field-goal attempt with a location | shooter, location in feet, made or missed, two or three |
+
+**Division II and the rest.** ESPN covers every game that involves a Division I team and nothing else: a school from another
+division appears only as an opponent, a few times a season (363 such schools in 2025-26, all but eight of them in fewer than five
+games). So there
+is no Division II here, and adding it means a second source. The seam for it is this module: a second file with the same
+`load_season` that returns the same six tables, with `division` set to what it covers, and the build does not need to know which
+source filled them. The women's game is a smaller step: ESPN publishes it in the same layout, and `LEAGUES['wbb']` in
+`source_espn.py` names its files, but it has not been built or tested.
+
+## The ratings
+
+With 365 teams and schedules that barely overlap, points scored and allowed say as much about who a team played as about the team.
+So each team gets an offense and a defense rating, in points per 100 possessions against an average Division I team on a neutral
+floor, fitted to every game between two Division I teams at once:
+
+    points per 100 possessions by A against B  =  average + offense(A) - defense(B) + home edge
+
+and a pace rating the same way. The net rating is offense plus defense.
+
+- A possession is counted from the box score: field-goal attempts, less offensive rebounds, plus turnovers, plus 0.475 of
+  free-throw attempts; a game uses the average of the two teams' counts.
+- Every rating is pulled toward a starting point with the weight of 150 possessions (about two games), so a team that has played
+  three games is not rated on three games alone.
+- The starting point is half of the team's rating the season before. That is why the build reads one season more than it shows.
+- A game against a team from another division counts in the record and nowhere in the ratings.
+- An upcoming game's margin is the difference in net ratings at the two teams' pace, plus the home edge; the chance to win treats
+  final margins as spread about that by 11.5 points.
+
+### How well they predict
+
+`rating_test.py` fits the ratings on the games before December 1, January 1, February 1 and March 1 of a season and asks for the
+margin of every game in the 30 days after each. Over 2023-24, 2024-25 and 2025-26 that is 13,504 games (run on December 9, 2026):
+
+| Method | Average miss, points | Winner picked |
+|---|---|---|
+| These ratings | 9.15 | 70.4% |
+| Points per 100 possessions, schedule ignored | 10.90 | 68.5% |
+| No rating: the home team by the usual edge | 11.64 | 62.3% |
+
+The pull and the carry-over were chosen from that table. The best pair tried (a pull of 300 possessions, 70% carried over) missed by
+9.10, which is 0.05 points better and not a difference worth a heavier hand: the settings in use keep less of last season in this
+one. The carry-over earns its place early (a miss of 9.59 in December against 9.99 without it) and makes no difference by March.
+Rerun the test before changing a constant, with `--write` so that the About tab quotes the new result.
+
+## The checks
+
+The scheduled build publishes only if all four pass, and `check.yml` runs the same four on every pull request.
+
+| Check | What it fails on |
+|---|---|
+| `check_build.py` | The data marker left in the page; a script that does not parse; a team with no file; a record that its games do not add up to; a result one team has and its opponent does not; a shot off the court; ratings that are not centered; shot lists and box scores more than 3% apart; players' points and final scores more than 1% apart. |
+| `check_ratings.py` | The page's arithmetic (`MODEL.predict`) and `ratings.py` disagreeing on any of 60 matchups a season; settings in the files that are not the ones `ratings.py` has now; a square of the shot grid that falls in no zone; schedule strength that cannot be worked out again from the team files. |
+| `smoke_test.js` | A script error, a rejected promise, text that reads NaN or undefined, or a link with an empty id, anywhere in a walk through every tab, season, sort and menu, ten team pages, their players' charts, the search box, the keyboard and the address bar. |
+| `render_test.js` | A drawing command with NaN or Infinity in it (a browser skips those in silence), a chart with nothing drawn, or a blank picture, in six states of the shot chart drawn on a real canvas. |
+
+## Publishing
+
+Nothing is published yet. `update.yml` is in place and runs four times a day, but its first job asks GitHub whether Pages is
+switched on, and until it is, the build is skipped: no failed runs, and almost no Actions minutes used.
+
+To publish:
+
+1. Make the repository public (Settings > General > Danger Zone > Change visibility). GitHub Pages on a free plan is only offered
+   for a public repository; on a paid plan the repository can stay private.
+2. Switch Pages on: Settings > Pages > Source: **GitHub Actions**.
+3. Run the workflow once by hand (Actions > "Update the college basketball dashboard" > Run workflow), or wait for the next
+   scheduled run. The page appears at `https://<owner>.github.io/ncaaviz/`.
+
+Nothing in the repository has to change. A public repository also gets unlimited Actions minutes, where a private one on a free
+plan has a monthly allowance that the pull-request checks draw on.
+
+## What is not here yet
+
+Compared with the NBA dashboard:
+
+- **Today**: last night's results and tonight's games. With 60 games on a busy night it needs a way to choose (ranked teams, one
+  conference, the reader's team).
+- **League leaders and a players table** across all of Division I (about 5,000 players a season, so it needs its own files).
+- **On/off and lineup figures.** The play-by-play has substitutions in every game, so they can be rebuilt; it has not been tried.
+- **Projections**: the conference races and the tournament field. The ratings already give a projected record on each team's page.
+- **Awards.** The NBA ladders are fitted to NBA voting and do not carry over.
+- **The page's colors following the reader's team**, and a masthead picture.
+- **More seasons.** `--seasons` takes any number; shot locations before 2025-26 have not been examined, and the play-by-play gets
+  thin before about 2008.
+- **A copy of the source files** in a release of this repository, as the NBA dashboard keeps, in case the source withdraws them.
+- **An injury report.** ESPN publishes none for college teams.
+
+## Rolling over to a new season
+
+Nothing to do. `CURRENT` in `ncaa_build.py` is the earliest the season in progress can be; from mid-October the build asks the
+source whether the next season has games, and moves on when it does. A new season's ratings start from the one before. At most once
+a season, by hand: `python rating_test.py --write`.
