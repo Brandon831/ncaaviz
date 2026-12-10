@@ -179,7 +179,9 @@ def main():
     a = ap.parse_args()
     L = src.LEAGUES[a.league]; refresh = not a.no_refresh
     cur = a.current or current_season(a.raw, a.league, CURRENT, refresh)
-    first = cur - max(a.seasons, 1) + 1 if a.seasons else max(a.since or L['first'], L['first'])
+    # no season before the first whose conferences are its own (source_espn's `first`), whichever option asks
+    if cur < L['first']: sys.exit(f'{label(cur)} is before {label(L["first"])}, the first season this can show (see README, "How far back it goes")')
+    first = max(cur - max(a.seasons, 1) + 1 if a.seasons else (a.since or L['first']), L['first'])
     shown = list(range(min(first, cur), cur + 1))
     print(f'{L["name"]}: season in progress {label(cur)}; showing {label(shown[0])} to {label(cur)} ({len(shown)} seasons)', file=sys.stderr)
 

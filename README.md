@@ -126,8 +126,10 @@ and files 15 to 41 of their teams a season under a conference they joined years 
 out, and `check_build.py` fails on a season in which teams play their conference games against teams of other conferences.
 The first draft of this work started at 2005-06, where the box scores begin, and an independent review caught it.
 
-**The ratings are tested from 2007-08** (`rated_from`): a rating needs box scores and to know where a game was played, not what
-conference a team is in, so `rating_test.py` uses the six seasons before 2013-14 as well.
+**The ratings are fitted from 2008-09 and tested from 2009-10** (`rated_from`): a rating needs box scores and to know where a game
+was played, not what conference a team is in, so `rating_test.py` uses the seasons before 2013-14 as well. It stops at 2008-09
+because neutral floors are not recorded before 2007-08, and in 2007-08 every game with an event name is marked neutral, about 190
+of them in the home side's own building.
 
 **Shot charts start at 2025-26** (`shots_since`), the first season in which every shot is located. Before that ESPN located a small
 sample of shots, which would mislead more than it showed: a season has shot charts or it has none. The build does not read the
@@ -136,13 +138,17 @@ in 2024-25 (a quarter of games), so on/off and lineup figures could never go fur
 
 Three more things about older seasons:
 
-- **Division I is read from the data**: a team ESPN files under a conference, with at least five games on its schedule that
+- **Division I is read from the data**: a team ESPN files under a conference, with at least four games on its schedule that
   season. ESPN gives every school the conference it is in today, so a school that joined Division I later turns up in earlier
-  seasons with a conference and a game or two; it was an opponent from another division then.
-- **A conference game is one that counts in the standings**: flagged as a conference game and not part of a named event. ESPN
-  types conference-tournament games as tournament games only from 2023-24; before that they are told by the event's name.
-- **A few games are missing from the source altogether.** Two of the last twenty champions are a game short of their real record
-  (Kansas in 2007-08, Villanova in 2015-16). Nothing here can recover them.
+  seasons with a conference and one to three games; it was an opponent from another division then. The fewest for a real member
+  is five (Howard in 2020-21, the season cut short by the pandemic).
+- **A conference game is one that counts in the standings**, which leaves out the conference tournament. From 2023-24 ESPN types
+  every tournament game as one. Before that a conference-tournament game is told by carrying its event's name, and a name alone is
+  not enough, because ESPN also puts venues and television titles there (Clemson's 2015-16 home games are all named "AT GREENVILLE
+  SC"). So in those seasons a named conference game is a tournament game if it is played from February 25 on and its event has at
+  least three such games, or its name says playoff, tournament or championship (`_conf_tournament` in `source_espn.py`).
+- **A few games are missing from the source altogether.** Two of the nineteen champions from 2006 to 2025 are a game short of
+  their real record (Kansas in 2007-08, Villanova in 2015-16). Nothing here can recover them.
 
 Conferences are named as ESPN names them today; where it leaves one unnamed in a season, the name comes from the nearest season
 that has it. Its group for teams in no conference is "Independents".
@@ -177,28 +183,28 @@ and a pace rating the same way. The net rating is offense plus defense.
 
 `rating_test.py` fits the ratings on the games before each of six dates in a season and asks for the margin of every game from
 that date to the next: November 1, when nothing has been played and the starting point is all there is, then November 15,
-December 1, January 1, February 1 and March 1. Each season starts from the one before, as the build chains them. Over the eighteen
-seasons from 2008-09 to 2025-26 that is 97,625 games, none asked about twice (run on December 10, 2026; it takes about three
+December 1, January 1, February 1 and March 1. Each season starts from the one before, as the build chains them. Over the seventeen
+seasons from 2009-10 to 2025-26 that is 92,284 games, none asked about twice (run on December 10, 2026; it takes about three
 minutes):
 
 | Method | Average miss, points | Winner picked |
 |---|---|---|
-| These ratings | 8.94 | 72.5% |
-| Points per 100 possessions, schedule ignored | 11.92 | 68.5% |
-| No rating: the home team by the usual edge | 11.58 | 61.9% |
+| These ratings | 8.95 | 72.5% |
+| Points per 100 possessions, schedule ignored | 11.95 | 68.4% |
+| No rating: the home team by the usual edge | 11.60 | 61.7% |
 
-The miss is 10.32 points on November 1, 9.59 in the second half of November, 9.09 in December and 8.52 by March.
+The miss is 10.35 points on November 1, 9.59 in the second half of November, 9.09 in December and 8.55 by March.
 
 The settings were chosen from that test, and it counts seasons, not only an average: a difference that shows in every season and
 is large enough to see is worth acting on.
 
-- **The first version's settings** (a pull of 150 possessions, half carried over) were chosen on three seasons. On eighteen they
-  are worse in all eighteen, by 0.17 points on average. Hence the change.
-- **Nothing carried over**, with the same pull, is worse in all eighteen, by 0.63.
-- **The neighbours are level.** A pull of 450 is better in 9 seasons of 18, by nothing on average; carrying everything over is
-  better in 6. The pull and the carry-over sit on a flat top.
-- **The pull on the home edge** is worth 0.02 points and is better in 17 seasons of 18. It is there for the first week, when a
-  freely fitted home edge is two to three times too large. A pull four times as heavy is better in 13 seasons of 18, by 0.001
+- **The first version's settings** (a pull of 150 possessions, half carried over) were chosen on three seasons. On seventeen they
+  are worse in all seventeen, by 0.17 points on average. Hence the change.
+- **Nothing carried over**, with the same pull, is worse in all seventeen, by 0.62.
+- **The neighbours are level.** A pull of 450 is better in 8 seasons of 17, by nothing on average; carrying everything over is
+  better in 5. The pull and the carry-over sit on a flat top.
+- **The pull on the home edge** is worth 0.03 points and is better in 16 seasons of 17. It is there for the first week, when a
+  freely fitted home edge is two to three times too large. A pull four times as heavy is better in 14 seasons of 17, by 0.001
   points: consistent, and far too small to act on.
 
 Rerun the test before changing a constant (`--seasons 2025 2026` for a quick look), with `--write` so that the About tab quotes
@@ -245,7 +251,8 @@ Compared with the NBA dashboard:
 - **Today**: last night's results and tonight's games. With 60 games on a busy night it needs a way to choose (ranked teams, one
   conference, the reader's team).
 - **League leaders and a players table** across all of Division I (about 5,000 players a season, so it needs its own files).
-- **On/off and lineup figures.** The play-by-play has substitutions in every game, so they can be rebuilt; it has not been tried.
+- **On/off and lineup figures.** The play-by-play has substitutions in every game from 2025-26, so they can be rebuilt from
+  there; it has not been tried.
 - **Projections**: the conference races and the tournament field. The ratings already give a projected record on each team's page.
 - **Awards.** The NBA ladders are fitted to NBA voting and do not carry over.
 - **The page's colors following the reader's team**, and a masthead picture.

@@ -21,9 +21,10 @@ RELEASES = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/dow
 # 'wbb' is here to show what a second competition takes; it has not been built or tested yet.
 #
 # What the source holds, season by season (men, measured in December 2026 by reading every file):
-#   results           from 2002-03 (not every game: two of the last twenty champions are a game short of their real record)
+#   results           from 2002-03 (not every game: two of the nineteen champions from 2006 to 2025 are a game short of their record)
 #   box scores        none for 2002-03 and 2003-04; 86% of games in 2004-05; 95% in 2005-06; 99 to 100% from 2007-08
-#   neutral floors    not recorded before 2007-08 (every game has a home side, the NCAA tournament included)
+#   neutral floors    not recorded before 2007-08 (every game has a home side, the NCAA tournament included); in 2007-08 every
+#                     game with an event name is marked neutral, about 190 of them in the home side's own building; sound from 2008-09
 #   conferences       the season's own from 2013-14. Before that ESPN has no group for five conferences (Big South, Ohio Valley,
 #                     Southland, Summit, Great West) and files 15 to 41 of their teams a season under a conference they joined
 #                     years later (Murray State in the Missouri Valley in 2005-06)
@@ -31,20 +32,20 @@ RELEASES = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/dow
 #   shot locations    none before 2013-14; 6 to 14% of shots from then to 2023-24; 27% in 2024-25; every shot from 2025-26
 #   substitutions     a quarter of games in 2024-25; every game from 2025-26
 # `first` is the first season the page shows: the first whose conferences are its own. `rated_from` is the first season the
-# ratings can be fitted and tested on (box scores for nearly every game, neutral floors recorded): rating_test.py goes back that
-# far, since a rating does not need a conference. `shots_since` is the first season with nearly every shot located: the build
+# ratings can be fitted on (box scores for nearly every game, neutral floors soundly recorded): rating_test.py starts its chain
+# there and tests every season after it, since a rating does not need a conference. `shots_since` is the first season with nearly every shot located: the build
 # reads the play-by-play (by far the largest file) from there only.
 # `independents` is ESPN's group for teams in no conference; it has no name in the files.
 LEAGUES = {
     'mbb': {'name': 'NCAA Division I men’s basketball', 'short': 'Men’s college basketball', 'tag': 'espn_mens_college_basketball',
             'sched': 'mbb_schedule_{y}.parquet', 'periods': 2, 'period_minutes': 20, 'ot_minutes': 5, 'headshots': 'mens-college-basketball',
-            'arc': 22.146, 'corner': 3.344, 'first': 2014, 'rated_from': 2008, 'shots_since': 2026, 'independents': 43},
+            'arc': 22.146, 'corner': 3.344, 'first': 2014, 'rated_from': 2009, 'shots_since': 2026, 'independents': 43},
     'wbb': {'name': 'NCAA Division I women’s basketball', 'short': 'Women’s college basketball', 'tag': 'espn_womens_college_basketball',
             'sched': 'wbb_schedule_{y}.parquet', 'periods': 4, 'period_minutes': 10, 'ot_minutes': 5, 'headshots': 'womens-college-basketball',
             'arc': 22.146, 'corner': 3.344, 'first': 2026, 'rated_from': 2026, 'shots_since': 2026},
 }
 HOOP = 5.25           # feet from the baseline to the center of the hoop
-MIN_GAMES = 5         # a Division I team has at least this many games on its schedule (see load_season)
+MIN_GAMES = 4         # a Division I team has at least this many games on its schedule (see load_season)
 SHOT_TYPES = ['JumpShot', 'LayUpShot', 'DunkShot', 'TipShot', 'Shot']
 
 # The tables every source returns. Column lists are the contract; `load_season` fills exactly these.
@@ -144,6 +145,23 @@ def season_ready(raw, league, y, refresh=True):
         raise
 
 
+def _conf_tournament(s, y):
+    """Which rows of a schedule are conference-tournament games that ESPN did not type as tournament games.
+
+    From 2023-24 ESPN types every game (an ordinary one is 'STD', a tournament game 'TRNMNT'), and that is trusted as it stands.
+    Before, nearly every game is typed 'N/A' and a conference-tournament game is told only by carrying its event's name. A name
+    alone is not enough: ESPN also puts venues, television titles and make-up notes there (Clemson's 2015-16 home games are all
+    named "AT GREENVILLE SC"). So a named game is a tournament game if it is played from February 25 on (no conference tournament
+    in these files begins earlier, and few regular-season games carry a name that late) and either its event has at least three
+    such games or its name says playoff, tournament or championship (the Ivy League's one-game playoff of 2015)."""
+    typ = s.type_abbreviation.astype(str)
+    if (typ == 'STD').mean() > 0.5: return pd.Series(False, index=s.index)
+    note = s.notes_headline.fillna('').astype(str).str.strip(); event = note.str.split(' - ').str[0].str.upper()
+    late = s.conference_competition.fillna(False).astype(bool) & (note != '') & (s.game_date.astype(str).str[:10] >= f'{y}-02-25')
+    many = event.map(event[late].value_counts()).fillna(0) >= 3
+    return late & (many | note.str.contains('playoff|tournament|championship', case=False, regex=True))
+
+
 def conference_names(raw, league, y, refresh=False, settle=False):
     """Conference id -> {'name', 'short'} as season y's schedule names them. ESPN names a conference on its conference games only, and
     in older seasons not on all of them, so a season's own list can be short; the build fills it from the seasons around it."""
@@ -165,9 +183,7 @@ def load_season(raw, league, y, refresh=False, shots=True, settle=False):
         'game_id': _int(s.game_id), 'date': s.game_date.astype(str).str[:10], 'start': s.date.astype(str),
         'phase': np.where(_int(s.season_type, 2) == 3, 'post', 'regular'), 'tournament': (s.type_abbreviation.astype(str) == 'TRNMNT').values,
         'note': _text(s.notes_headline), 'neutral': s.neutral_site.fillna(False).astype(bool).values,
-        # A game that counts in the conference standings: flagged as a conference game, and not part of an event. ESPN types
-        # conference-tournament games as tournament games only from 2023-24; before that they are told by the event's name.
-        'conf_game': (s.conference_competition.fillna(False).astype(bool) & (s.type_abbreviation.astype(str) != 'TRNMNT') & (s.notes_headline.fillna('').astype(str).str.strip() == '')).values,
+        'conf_game': (s.conference_competition.fillna(False).astype(bool) & (s.type_abbreviation.astype(str) != 'TRNMNT') & ~_conf_tournament(s, y)).values,
         'completed': done.values, 'home_id': _int(s.home_id), 'away_id': _int(s.away_id),
         'home_pts': np.where(done, _int(s.home_score), 0), 'away_pts': np.where(done, _int(s.away_score), 0),
         'ot': np.where(done, np.maximum(_int(s.status_period, L['periods']) - L['periods'], 0), 0),
@@ -195,6 +211,8 @@ def load_season(raw, league, y, refresh=False, shots=True, settle=False):
     # Division I: filed under a conference, and with a schedule. ESPN gives a school the conference it is in today, so one that
     # joined Division I later shows up in earlier seasons with a conference and a game or two against Division I teams; it was an
     # opponent from another division then. The count is of scheduled games, played or not, so it holds on a season's first day.
+    # Such schools are listed for one to three games in these files; the fewest for a real member is five (Howard in 2020-21,
+    # the season cut short by the pandemic).
     listed = pd.concat([_int(s.home_id), _int(s.away_id)]).value_counts()
     t['division'] = np.where((t.conf_id > 0) & (t.team_id.map(listed).fillna(0) >= MIN_GAMES), 'D1', 'other')
     teams = t[t.team_id > 0][TEAM_COLS].sort_values('team_id').reset_index(drop=True)

@@ -1,7 +1,6 @@
 {
  "run": "2026-12-10",
  "seasons": [
-  2009,
   2010,
   2011,
   2012,
@@ -20,34 +19,34 @@
   2025,
   2026
  ],
- "games": 97625,
+ "games": 92284,
  "lambda": 300.0,
  "carry": 0.8,
  "homePull": 150000.0,
  "ratings": {
-  "miss": 8.94,
+  "miss": 8.95,
   "right": 72.5,
   "spread": 11.4
  },
  "noSchedule": {
-  "miss": 11.92,
-  "right": 68.5,
+  "miss": 11.95,
+  "right": 68.4,
   "spread": 15.5
  },
  "homeOnly": {
-  "miss": 11.58,
-  "right": 61.9,
-  "spread": 14.7
+  "miss": 11.6,
+  "right": 61.7,
+  "spread": 14.8
  },
  "best": {
   "name": "in use, home pull 600000",
-  "miss": 8.94,
+  "miss": 8.95,
   "right": 72.5,
   "spread": 11.4
  },
  "byDate": {
   "Nov 1": {
-   "miss": 10.32,
+   "miss": 10.35,
    "right": 80.7
   },
   "Nov 15": {
@@ -56,18 +55,18 @@
   },
   "Dec 1": {
    "miss": 9.09,
-   "right": 76.3
+   "right": 76.2
   },
   "Jan 1": {
-   "miss": 8.77,
+   "miss": 8.78,
    "right": 69.8
   },
   "Feb 1": {
-   "miss": 8.56,
+   "miss": 8.57,
    "right": 70.7
   },
   "Mar 1": {
-   "miss": 8.52,
+   "miss": 8.55,
    "right": 71.1
   }
  }
