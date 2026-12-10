@@ -8,7 +8,7 @@ sportsdataverse mirror) and published to GitHub Pages from `docs/` once Pages is
 - `source_espn.py` is the only module that knows ESPN's file names and column names. `load_season` returns one season as plain
   tables (`Season`: games, teams, confs, team_box, player_box, shots; the column lists at the top of the file are the contract).
   A second source, for a division ESPN does not cover, is a second module with the same function.
-- `ratings.py` fits the schedule-adjusted ratings (`fit`) and predicts a game (`predict`). Its five constants are set by hand from
+- `ratings.py` fits the schedule-adjusted ratings (`fit`) and predicts a game (`predict`). Its constants are set by hand from
   what `rating_test.py` prints.
 - `ncaa_build.py` writes `docs/index.html` (the page, with the league table of the season in progress inside it) and, for every
   season shown, `docs/data/<year>/league.json` and one `docs/data/<year>/team-<id>.json` per Division I team (schedule, players,
@@ -31,11 +31,13 @@ sportsdataverse mirror) and published to GitHub Pages from `docs/` once Pages is
     node render_test.js docs/index.html         # draws the shot chart on a real canvas; fails on NaN in a drawing command
 The build shows every season from 2005-06. The first one in a fresh checkout downloads about 350 MB (a few minutes); after that
 it takes about a minute plus the download of the season in progress, which `--no-refresh` skips. For work on the page, add
-`--seasons 2`: the two newest seasons in ten seconds, and all four checks run on that. Use the full build when `source_espn.py`,
+`--seasons 2`: the two newest seasons in ten seconds, and all four checks run on that (its ratings differ a little from the full
+build's: each season starts from the one before, and the chain is shorter). Use the full build when `source_espn.py`,
 `ratings.py` or `ncaa_build.py` changes.
 `node page_shots.js docs/index.html --views team,"#shots?t=130&p=opp"` saves screenshots and prints the errors the page threw; its
 options (phone width, dark mode, the reader's team, ESPN refused, a close-up) are at the top of the file. It needs Playwright,
-which a cloud session has. `python rating_test.py` tests the ratings on games they have not seen and prints a table.
+which a cloud session has. `python rating_test.py` tests the ratings on games they have not seen, over every finished season (a quarter of an hour), and
+prints a table and, for each alternative setting, the number of seasons in which it did better.
 
 ## Rules
 1. `ncaa_build.py`, `template.html` and `check_build.py` change together. A template newer than the build leaves the data marker
@@ -44,10 +46,12 @@ which a cloud session has. `python rating_test.py` tests the ratings on games th
    zone totals, the Division I averages, a coming game's margin and chance). Python mirrors only `MODEL.predict`
    (`ratings.predict`), and `check_ratings.py` compares the two. Do not compute a displayed figure in the build as well.
 3. The rating constants (`LAMBDA`, `LAMBDA_HOME`, `LAMBDA_PACE`, `CARRY`, `SIGMA` in `ratings.py`) change only on evidence from
-   `rating_test.py`, at most once a season, and with `--write` so that the About tab quotes the new result.
+   `rating_test.py`, at most once a season, and with `--write` so that the About tab quotes the new result. The evidence is a
+   count of seasons, not an average: the settings in use were better than the first version's in 20 seasons of 20, and their
+   neighbours are better in about half, which is the sign that there is nothing left to gain.
 4. The first weeks of a season are where the ratings break: few games, and the good teams at home to the weak ones. Every Division I
    team is rated from the first day (one that has not played yet at its starting point), and the home edge is pulled toward last
-   season's; fitted freely it comes out near 9 where 2.3 is right. `check_build.py` fails on a home edge outside 0 to 6. If that
+   season's; fitted freely it comes out near 6 where 2.2 is right. `check_build.py` fails on a home edge outside 0 to 6. If that
    trips, the pull is gone; do not widen the range.
 5. Nothing about the league is typed in. A team's division is read from the data (a team ESPN files under a conference is
    Division I), and so are the conferences, their names and their members, season by season. Do not add a list of teams.

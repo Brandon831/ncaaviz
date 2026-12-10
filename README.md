@@ -41,7 +41,7 @@ so, and brings the one asked for back when the season changes to one that has it
 The first build downloads about 350 MB into `raw/` (8 MB for each season, and 90 MB more for each season with shot locations)
 and takes a few minutes. Later builds take about a minute plus a fresh download of the season in progress; `--no-refresh` uses the
 copy already in `raw/`. For work on the page, `--seasons 2` builds the two newest seasons in ten seconds, and every check runs on
-that. The page has to be opened from a web address, not from the file: it fetches each team's file when asked.
+that; its ratings differ a little from the full build's, because each season starts from the one before and the chain is shorter. The page has to be opened from a web address, not from the file: it fetches each team's file when asked.
 
 | Option | What it does |
 |---|---|
@@ -58,7 +58,7 @@ that. The page has to be opened from a web address, not from the file: it fetche
 | File | What it is |
 |---|---|
 | `source_espn.py` | The only module that knows ESPN's file and column names. `load_season` returns one season as six plain tables. |
-| `ratings.py` | The schedule-adjusted ratings: `fit` and `predict`, and the five constants they use. |
+| `ratings.py` | The schedule-adjusted ratings: `fit` and `predict`, and the constants they use. |
 | `ncaa_build.py` | Reads the seasons, fits the ratings, writes the page and the data files. |
 | `template.html` | The page: HTML, CSS and two inline scripts. |
 | `check_build.py`, `check_ratings.py`, `smoke_test.js`, `render_test.js` | The four checks. |
@@ -142,39 +142,48 @@ and a pace rating the same way. The net rating is offense plus defense.
 
 - A possession is counted from the box score: field-goal attempts, less offensive rebounds, plus turnovers, plus 0.475 of
   free-throw attempts; a game uses the average of the two teams' counts.
-- Every offense and defense rating is pulled toward a starting point with the weight of 150 possessions (about two games), so a
+- Every offense and defense rating is pulled toward a starting point with the weight of 300 possessions (about four games), so a
   team that has played three games is not rated on three games alone.
-- The starting point is half of the team's rating the season before. That is why the build reads one season more than it shows.
+- The starting point is 80% of the team's rating the season before. That is why the build reads one season more than it shows.
   A team that has not played yet is rated at its starting point; a team with no season before starts at average.
 - The home edge is pulled toward last season's. In November the good teams are at home to the weak ones, and a home edge fitted
-  freely takes the credit: in the first week of 2026-27 it came out at 9 points per 100 possessions each way, against 2.3 for the
-  whole of the season before. With the pull it is 2.7.
+  freely takes the credit: in the first week of 2026-27 it came out at 6.1 points per 100 possessions each way, against 2.2 for the
+  whole of the season before. With the pull it is 2.5.
 - Pace is pulled toward the average pace with the weight of three games and carries nothing over.
+- A new season starts from last season's league average and pace as well, with next to no weight: it matters only before the
+  season's first games.
 - A game against a team from another division counts in the record and nowhere in the ratings.
 - An upcoming game's margin is the difference in net ratings at the two teams' pace, plus the home edge; the chance to win treats
-  final margins as spread about that by 11.7 points.
+  final margins as spread about that by 11.4 points.
 
 ### How well they predict
 
-`rating_test.py` fits the ratings on the games before each of five dates in a season (November 15, December 1, January 1,
-February 1, March 1) and asks for the margin of every game from that date to the next. Over 2023-24, 2024-25 and 2025-26 that is
-15,836 games, none asked about twice (run on December 9, 2026):
+`rating_test.py` fits the ratings on the games before each of six dates in a season and asks for the margin of every game from
+that date to the next: November 1, when nothing has been played and the starting point is all there is, then November 15,
+December 1, January 1, February 1 and March 1. Each season starts from the one before, as the build chains them. Over the twenty
+seasons from 2006-07 to 2025-26 that is 107,697 games, none asked about twice (run on December 10, 2026):
 
 | Method | Average miss, points | Winner picked |
 |---|---|---|
-| These ratings | 9.25 | 70.5% |
-| Points per 100 possessions, schedule ignored | 11.96 | 68.4% |
-| No rating: the home team by the usual edge | 11.74 | 62.6% |
+| These ratings | 8.94 | 72.6% |
+| Points per 100 possessions, schedule ignored | 11.89 | 68.6% |
+| No rating: the home team by the usual edge | 11.56 | 62.1% |
 
-The settings were chosen from that test, and each earns its place early in a season and costs nothing late:
+The miss is 10.44 points on November 1, 9.58 in the second half of November, 9.11 in December and 8.49 by March.
 
-- **The carry-over.** With nothing carried over the miss is 9.38, and 10.58 against 10.13 in the second half of November. By March
-  the two are level (8.90 and 8.88).
-- **The pull on the home edge.** Without it the miss is 9.32, and 10.36 in the second half of November.
-- **The best pair tried** (a pull of 300 possessions, 70% carried over) missed by 9.18, which is 0.07 better than the settings in
-  use. Three seasons are too few to tune on that; the question is worth asking again when more seasons are built.
+The settings were chosen from that test, and it counts seasons, not only an average: a difference that shows in every season is
+worth acting on.
 
-Rerun the test before changing a constant, with `--write` so that the About tab quotes the new result.
+- **The first version's settings** (a pull of 150 possessions, half carried over) were chosen on three seasons. On twenty they are
+  worse in all twenty, by 0.17 points on average. Hence the change.
+- **Nothing carried over** is worse in all twenty, by 0.55.
+- **The neighbours are level.** A pull of 450 is better in 10 seasons of 20 and worse in 10, by nothing on average; carrying
+  everything over is better in 7. The settings sit on a flat top, and there is nothing left to tune here.
+- **The pull on the home edge** is worth 0.02 points and is better in 19 seasons of 20. It is there for the first week, when a
+  freely fitted home edge is two to three times too large.
+
+Rerun the test before changing a constant (about a quarter of an hour; `--seasons 2025 2026` for a quick look), with `--write` so
+that the About tab quotes the new result.
 
 ## The checks
 
