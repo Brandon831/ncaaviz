@@ -8,7 +8,7 @@ sportsdataverse mirror) and published to GitHub Pages from `docs/` once Pages is
 - `source_espn.py` is the only module that knows ESPN's file names and column names. `load_season` returns one season as plain
   tables (`Season`: games, teams, confs, team_box, player_box, shots; the column lists at the top of the file are the contract).
   A second source, for a division ESPN does not cover, is a second module with the same function.
-- `ratings.py` fits the schedule-adjusted ratings (`fit`) and predicts a game (`predict`). Its four constants are set by hand from
+- `ratings.py` fits the schedule-adjusted ratings (`fit`) and predicts a game (`predict`). Its five constants are set by hand from
   what `rating_test.py` prints.
 - `ncaa_build.py` writes `docs/index.html` (the page, with the league table of the season in progress inside it) and, for every
   season shown, `docs/data/<year>/league.json` and one `docs/data/<year>/team-<id>.json` per Division I team (schedule, players,

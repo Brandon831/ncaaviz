@@ -103,9 +103,14 @@ td.b{font-weight:700}
 .opp{display:flex;align-items:center;gap:7px}
 .sub{font-size:12.5px;color:var(--muted);white-space:normal;margin-top:3px}
 .sub .tag{margin:0 6px 0 0}
+.opp .tag{margin:0 0 0 2px}
 td.res{white-space:normal}
 .nb{white-space:nowrap}
-@media (max-width:640px){.hs{display:none}th,td{padding-left:7px;padding-right:7px}}
+th.wrap{white-space:normal}
+.ph{display:none}
+td.opc{width:1%}
+@media (max-width:640px){.hs,.dk{display:none}.ph{display:block}td.opc{width:auto}th,td{padding-left:6px;padding-right:6px}}
+.mast-miss{flex-basis:100%;text-align:right;font-size:13px;color:var(--mast-ink);margin:0}
 .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--muted);background:var(--chip);border-radius:3px;padding:1px 6px;margin-left:6px}
 .w{color:var(--win);font-weight:700}.lo{color:var(--loss);font-weight:700}
 
@@ -151,6 +156,7 @@ ul.about{padding-left:20px;max-width:80ch}ul.about li{margin:7px 0}
       <p id="mast-sub"></p>
       <label class="mast-search"><input type="search" id="mast-q" list="teamlist" placeholder="Find a team" autocomplete="off" aria-label="Find a team"></label>
       <datalist id="teamlist"></datalist>
+      <p class="mast-miss" id="mast-miss" role="status" hidden></p>
     </div>
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button role="tab" id="tab-ratings" data-tab="ratings" aria-selected="true">Ratings</button>
@@ -268,7 +274,7 @@ function num(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function fix1(v){ return isFinite(v) ? (Math.abs(v) < 0.05 ? '0.0' : v.toFixed(1)) : '–'; }
 function signed1(v){ return isFinite(v) ? (Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '') + v.toFixed(1)) : '–'; }
 function chance(p){ var v = Math.round(100 * p); return v < 1 ? '&lt;1%' : v > 99 ? '&gt;99%' : v + '%'; }   /* as HTML: never a flat 0% or 100% */
-function plain(s){ return String(s || '').toLowerCase().replace(/[‘’`]/g, "'").replace(/\./g, '').replace(/\s+/g, ' ').trim(); }   /* a name as someone would type it */
+function plain(s){ return String(s || '').toLowerCase().replace(/[‘’'`.]/g, '').replace(/\s+/g, ' ').trim(); }   /* a name as someone would type it: no capitals, apostrophes or full stops */
 function pct(n, d){ return d > 0 ? (100 * n / d).toFixed(1) : '–'; }
 function hexRgb(h){ return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
 function isHex(h){ return /^[0-9a-f]{6}$/i.test(h || ''); }
@@ -303,7 +309,7 @@ var COLS = {
   off:  {l:'Offense', t:'Points scored per 100 possessions against an average Division I defense', v:function(t, L){ return L.model.avg + t.off; }, d:1, f:fix1},
   def:  {l:'Defense', t:'Points allowed per 100 possessions to an average Division I offense (lower is better)', v:function(t, L){ return L.model.avg - t.def; }, d:-1, f:fix1},
   pace: {l:'Pace', t:'Possessions per 40 minutes against a team of average pace', v:function(t, L){ return L.model.pace + t.pace; }, d:0, f:fix1},
-  sos:  {l:'Schedule', t:'The average net rating of the Division I opponents played', v:function(t){ return t.sos; }, d:0, f:signed1},
+  sos:  {l:'Schedule', t:'The average net rating of the Division I opponents played', v:function(t){ return t.sos == null ? NaN : t.sos; }, d:0, f:signed1},
   efg:  {l:'Shooting', t:'Effective field-goal percentage', v:function(t){ return t.f ? t.f[0] : NaN; }, d:1, f:fix1},
   tov:  {l:'Turnovers', t:'Turnovers per 100 possessions (lower is better)', v:function(t){ return t.f ? t.f[1] : NaN; }, d:-1, f:fix1},
   orb:  {l:'Off. boards', t:'Share of its own misses rebounded', v:function(t){ return t.f ? t.f[2] : NaN; }, d:1, f:fix1},
@@ -496,12 +502,14 @@ function renderTeam(){
       var name = o ? teamLink({id:o.id, short:o.short, color:o.color, ap:g.k || 0}, 20) : '<span class="tm">' + UI.bar(null) + '<span>' + esc((T.opps[String(g.o)] || {}).short || 'Team ' + g.o) + '</span></span>';
       var res, p;
       if (g.r) res = '<span class="nb"><span class="' + (g.r[0] > g.r[1] ? 'w' : 'lo') + '">' + (g.r[0] > g.r[1] ? 'W' : 'L') + '</span> ' + g.r[0] + '-' + g.r[1] + (g.ot ? ' (' + (g.ot > 1 ? g.ot : '') + 'OT)' : '') + '</span>';
-      else if (o){ p = MODEL.predict(L.model, me, o, g.s); left++; pw += p.win; res = '<span class="dim nb" title="This team’s chance to win, and the margin the ratings expect (plus as the favorite)">' + chance(p.win) + ' · ' + signed1(p.margin) + '</span>'; }
+      else if (o){ p = MODEL.predict(L.model, me, o, g.s); left++; pw += p.win; res = '<span class="dim" title="This team’s chance to win, and the margin the ratings expect (plus as the favorite)"><span class="nb">' + chance(p.win) + '</span> <span class="nb">· ' + signed1(p.margin) + '</span></span>'; }
       else { other++; res = '<span class="dim">' + (open ? '–' : 'Not rated') + '</span>'; }
-      var under = (g.c ? '<span class="tag">Conf.</span>' : '') + (g.s === 'N' ? '<span class="tag">Neutral</span>' : '') + (g.sd ? '<span class="tag">' + g.sd + ' seed</span>' : '') + esc(g.n || '');
-      return '<tr><td class="l dim">' + fmtDay(g.d) + '</td><td class="l"><div class="opp"><span class="dim">' + (g.s === 'A' ? 'at' : 'vs') + '</span>' + name + (o ? '<span class="dim" title="Place by net rating">' + ord(o.rank) + '</span>' : '') + '</div>' + (under ? '<div class="sub">' + under + '</div>' : '') + '</td><td class="l res">' + res + '</td></tr>';
+      var tags = (g.c ? '<span class="tag">Conf.</span>' : '') + (g.s === 'N' ? '<span class="tag">Neutral</span>' : '') + (g.sd ? '<span class="tag">' + g.sd + ' seed</span>' : '');
+      /* a desk has room for the tags beside the name and the event in a column of its own; a phone puts both on a line under the name */
+      return '<tr><td class="l dim">' + fmtDay(g.d) + '</td><td class="l opc"><div class="opp"><span class="dim">' + (g.s === 'A' ? 'at' : 'vs') + '</span>' + name + (o ? '<span class="dim" title="Place by net rating">' + ord(o.rank) + '</span>' : '') + (tags ? '<span class="dk">' + tags + '</span>' : '') + '</div>' +
+        (tags || g.n ? '<div class="sub ph">' + tags + esc(g.n || '') + '</div>' : '') + '</td><td class="l res">' + res + '</td><td class="l dim wrap dk">' + esc(g.n || '') + '</td></tr>';
     }).join('');
-    el('tm-sched').innerHTML = '<table><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Result</th></tr></thead><tbody>' + (body || '<tr><td class="l" colspan="3">No games.</td></tr>') + '</tbody></table>';
+    el('tm-sched').innerHTML = '<table><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Result</th><th class="l dk">Event</th></tr></thead><tbody>' + (body || '<tr><td class="l" colspan="4">No games.</td></tr>') + '</tbody></table>';
     el('tm-sched-note').textContent = 'The small number after an opponent is its place by net rating.' + (left ? ' A game still to come shows this team’s chance to win and the margin the ratings expect, plus as the favorite and minus as the underdog; those chances, added to the wins so far, are the projected record.' : '') + (other ? ' A game against a team from another division, or one not yet decided, has no rating and is left out of it.' : '');
     var pj = el('tm-proj'), wins = Math.round(me.w + pw);
     if (pj && left) pj.innerHTML = '<b>' + wins + '-' + (me.w + me.l + left - wins) + '</b><span>Projected record</span><i>' + left + ' rated game' + (left === 1 ? '' : 's') + ' to play' + (other ? ', ' + other + ' not rated' : '') + '</i>';
@@ -703,7 +711,7 @@ function renderAbout(){
   if (t){
     var dates = Object.keys(t.byDate);
     html += '<h3>How well they predict</h3><p>Tested on games the fit had not seen: for each of ' + t.seasons.length + ' seasons (' + t.seasons.map(function(y){ return (y - 1) + '-' + String(y).slice(2); }).join(', ') + ') the ratings were fitted on the games before each of ' + dates.length + ' dates (' + dates.join(', ') + ') and asked about every game from that date to the next, ' + num(t.games) + ' games in all.</p>' +
-      '<div class="tscroll"><table><thead><tr><th class="l">Method</th><th>Average miss, points</th><th>Winner picked</th></tr></thead><tbody>' +
+      '<div class="tscroll"><table><thead><tr><th class="l">Method</th><th class="wrap">Average miss, points</th><th class="wrap">Winner picked</th></tr></thead><tbody>' +
       '<tr><td class="l wrap"><b>These ratings</b></td><td><b>' + t.ratings.miss.toFixed(2) + '</b></td><td><b>' + t.ratings.right.toFixed(1) + '%</b></td></tr>' +
       '<tr><td class="l wrap">Points per 100 possessions, schedule ignored</td><td>' + t.noSchedule.miss.toFixed(2) + '</td><td>' + t.noSchedule.right.toFixed(1) + '%</td></tr>' +
       '<tr><td class="l wrap">No rating: the home team by the usual edge</td><td>' + t.homeOnly.miss.toFixed(2) + '</td><td>' + t.homeOnly.right.toFixed(1) + '%</td></tr></tbody></table></div>' +
@@ -795,7 +803,7 @@ el('tm-players').addEventListener('click', function(e){
   var again = el('tm-players').querySelector('.sortbtn[data-pk="' + k + '"]'); if (again && again.focus) again.focus();
 });
 el('tm-fav').addEventListener('click', function(){ FAV = FAV === S.team ? 0 : S.team; try { if (FAV) localStorage.setItem('ncaa-fav', String(FAV)); else localStorage.removeItem('ncaa-fav'); } catch (e) {} render(); });
-el('tm-shots').addEventListener('click', function(){ S.who = 'team'; show('shots'); });
+el('tm-shots').addEventListener('click', function(){ S.who = 'team'; S.wantWho = null; show('shots'); });
 el('sh-who').addEventListener('change', function(e){ var v = e.target.value; S.who = v === 'team' || v === 'opp' ? v : +v; S.wantWho = null; S.step = true; render(); });
 each('input[name=sh-view]', function(r){ r.addEventListener('change', function(){ if (r.checked){ S.view = r.value; render(); } }); });
 /* the team a typed name means: the name itself, then a name that starts with it, then one that holds it; the best team of several */
@@ -809,12 +817,13 @@ function findTeam(text){
 function goSearch(){
   var box = el('mast-q'), t = findTeam(box.value), none = !!box.value.trim() && !t;
   box.parentNode.classList.toggle('miss', none); if (none) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
+  el('mast-miss').hidden = !none; el('mast-miss').textContent = none ? 'No Division I team is called “' + box.value.trim() + '”.' : '';
   if (t){ S.team = t.id; S.want = null; S.wantWho = null; S.season = META.current; S.step = true; box.value = ''; show('team'); }
 }
-el('mast-q').addEventListener('input', function(){ el('mast-q').parentNode.classList.remove('miss'); el('mast-q').removeAttribute('aria-invalid'); });
+el('mast-q').addEventListener('input', function(){ el('mast-q').parentNode.classList.remove('miss'); el('mast-q').removeAttribute('aria-invalid'); el('mast-miss').hidden = true; });
 el('mast-q').addEventListener('change', goSearch);
 el('mast-q').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); goSearch(); } });
-window.addEventListener('hashchange', function(){ if (location.hash !== hashOf() && readHash()) render(); });
+window.addEventListener('hashchange', function(){ if (location.hash === hashOf()) return; if (!readHash()) S.tab = 'ratings'; render(); });
 var resizeT = 0; window.addEventListener('resize', function(){ clearTimeout(resizeT); resizeT = setTimeout(function(){ if (S.tab === 'shots' && S.last) drawChart(S.last.shots, S.last.tl, S.last.lg); }, 120); });
 if (window.matchMedia){ var mq = window.matchMedia('(prefers-color-scheme: dark)'), again = function(){ render(); }; if (mq.addEventListener) mq.addEventListener('change', again); else if (mq.addListener) mq.addListener(again); }
 

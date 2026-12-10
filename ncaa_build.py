@@ -89,7 +89,7 @@ def build_season(S, R, rows, league, outdir, conf_names):
         nxt = poll[~poll.done]; fp = poll[poll.done]; ap = int(nxt['rank'].iloc[0]) if len(nxt) else (int(fp['rank'].iloc[-1]) if len(fp) else 0)
         teams.append({'id': int(tid), 'abbr': t.abbr, 'short': t.short, 'name': t['name'], 'mascot': t.mascot, 'color': t.color, 'alt': t.alt_color, 'conf': int(t.conf_id), 'ap': ap,
                       'w': int((fin.pf > fin.pa).sum()), 'l': int((fin.pf < fin.pa).sum()), 'cw': int(((fin.pf > fin.pa) & fin.conf).sum()), 'cl': int(((fin.pf < fin.pa) & fin.conf).sum()),
-                      'n': int(r['n']), 'off': r2(r['off']), 'def': r2(r['def']), 'pace': r2(r['pace']), 'sos': r2(sos.get(tid, 0.0)), 'f': fac.get(int(tid))})
+                      'n': int(r['n']), 'off': r2(r['off']), 'def': r2(r['def']), 'pace': r2(r['pace']), 'sos': r2(sos[tid]) if tid in sos.index else None, 'f': fac.get(int(tid))})      # no schedule strength before a first rated game
 
     # the league's shots on a one-foot grid, twos and threes apart: the page takes its Division I averages by zone from this
     sh = S.shots[S.shots.team_id.isin(set(d1.team_id))].copy()

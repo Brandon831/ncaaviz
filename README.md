@@ -55,7 +55,7 @@ The page has to be opened from a web address, not from the file: it fetches each
 | File | What it is |
 |---|---|
 | `source_espn.py` | The only module that knows ESPN's file and column names. `load_season` returns one season as six plain tables. |
-| `ratings.py` | The schedule-adjusted ratings: `fit` and `predict`, and the four constants they use. |
+| `ratings.py` | The schedule-adjusted ratings: `fit` and `predict`, and the five constants they use. |
 | `ncaa_build.py` | Reads the seasons, fits the ratings, writes the page and the data files. |
 | `template.html` | The page: HTML, CSS and two inline scripts. |
 | `check_build.py`, `check_ratings.py`, `smoke_test.js`, `render_test.js` | The four checks. |

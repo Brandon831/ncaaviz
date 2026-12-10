@@ -46,8 +46,9 @@ def check_league(y, L):
     for t in T:
         if not (t.get('short') and t.get('name') and t.get('abbr')): bad(f'{y}: team {t["id"]} has no name')
         if str(t.get('conf')) not in L['confs']: bad(f'{y}: {t.get("short")} is in conference {t.get("conf")}, which the table does not list')
-        for k in ('off', 'def', 'pace', 'sos'):
+        for k in ('off', 'def', 'pace'):
             if not finite(t.get(k)): bad(f'{y}: {t.get("short")} has no {k} rating')
+        if not finite(t.get('sos')) and (t.get('n', 0) > 0 or t.get('sos') is not None): bad(f'{y}: {t.get("short")} has played {t.get("n")} rated games and has no schedule strength')
         if abs(t.get('off', 0) + t.get('def', 0)) > 60: bad(f'{y}: {t.get("short")} has a net rating of {t["off"] + t["def"]:.1f}')
         f = t.get('f')
         if t.get('n', 0) >= 5 and not (isinstance(f, list) and len(f) == 8 and all(finite(v) and 0 <= v <= 100 for v in f)): bad(f'{y}: {t.get("short")} has no four factors')
