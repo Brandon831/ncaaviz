@@ -14,10 +14,17 @@ does not.
 - **Ratings.** All of Division I (365 teams in 2025-26) in one sortable table: record, conference record, and each team's net,
   offense and defense rating in points per 100 possessions, its pace and the strength of its schedule so far. A second set of
   columns has the four factors, for and against. A menu narrows the table to one conference, a box filters by name. The number at
-  the left is always the team's place by net rating in all of Division I.
-- **Team.** One team in one season: a band in its colors, its ratings with its place in each, the four factors beside the Division I
-  average, where its shots come from and how opponents shoot against it, its players per game, and its schedule: results, and for
-  games still to come the chance to win and the margin the ratings expect, which add up to a projected record.
+  the left is always the team's place by net rating in all of Division I. A cell is red on the better side of the Division I
+  average and blue on the worse, deepest for the column's best and worst; pace and schedule, which have no better end, carry a
+  bar from the lowest to the highest instead. The headings stay in view while the table scrolls. "Chart" draws the same teams as
+  a picture, offense across and defense up, with lines of equal net rating: the 25 best are picked out with their logos, or the
+  teams the conference menu and the name box leave, and the reader's team is ringed in gold. Pointing at a team reads it, a
+  click opens it.
+- **Team.** One team in one season: a band in its colors with its next game and the chance to win it, its ratings with its place
+  in each and the same figures a season earlier, the four factors with a bar from the middle team of Division I to this team's
+  place, where its shots come from and how opponents shoot against it, its players per game, and its schedule: results, and for
+  games still to come the chance to win and the margin the ratings expect, which add up to a projected record. Each game has a
+  bar for its margin, a win to the right and a loss to the left, outlined for a game still to come.
 - **Shot Charts.** A team's shots, its opponents' shots, or one player's, on a half court drawn as it is marked. By zone: ten zones
   that follow the court's own lines (the rim, the paint, mid-range and above the break each in three parts, the two corners), each
   with its percentage and its share of the shots, colored against the Division I percentage from the same zone. Or as a shot map:

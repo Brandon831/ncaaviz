@@ -108,13 +108,24 @@ and prints a table and, for each alternative setting, the number of seasons in w
   needs its `room`. Check them at 390 px and 320 px after any change to the court. The key under the chart is written by
   `drawChart` from the marks it drew, so the two cannot disagree.
 - The canvas reads its colors with `cssVar(name, fallback)`; give every new color a fallback, because the tests have no stylesheet.
+- A table cell is shaded by `heat`: in proportion to the distance from the Division I average, full strength only at the column's
+  best and worst. Shading by capped standard deviations made the top of the table one flat block; do not go back to it. A column
+  with no better end (`d: 0` in `COLS`: pace, schedule) is never red or blue; it gets `dataBar`.
+- The Ratings chart (`renderScatter`) is an SVG with the logos laid over it as links, placed in percentages so it keeps its shape
+  at any width. A logo that does not come turns into a dot with the team's name (CSS on `.sc-pt`), in whichever of the team's
+  colors shows on the card (`showsOn`). The dots are not links; the pointer finds the nearest (`scatNear`), and a finger reads on
+  the first tap and opens on the second.
+- The Ratings table's headings are sticky (`fitTable`): against the window when the table fits its card, against the card when it
+  does not. `position: sticky` does nothing inside a box that scrolls sideways, which is why there are two cases.
+- A team color goes on a mark only where it shows (3 to 1 against what is behind it); 365 teams include navy on a dark page and
+  white on a light one. Text beside a mark stays in the page's ink.
 
 ## Working in a Claude Code cloud session (claude.ai/code)
 - `scripts/install_pkgs.sh` runs at session start and installs the Python and Node dependencies; `raw/` starts empty, so the first
   build downloads the source files from the sportsdataverse GitHub releases.
 - Serve `docs/` over http (`python -m http.server` inside it, or let `page_shots.js` do it): from `file://` the page cannot fetch
   its team files. A view opens by its address: `#ratings`, `#team`, `#shots`, `#about`, with the state after a question mark
-  (`#team?t=130&s=2026`, `#shots?t=130&p=opp&v=shots`, `#ratings?c=7&v=factors`). The reader's team is `localStorage['ncaa-fav']`
+  (`#team?t=130&s=2026`, `#shots?t=130&p=opp&v=shots`, `#ratings?c=7&v=factors`, `#ratings?v=chart`). The reader's team is `localStorage['ncaa-fav']`
   (a team id), read once when the page loads. `window.NCAA_APP` exposes the state and the loaded files.
 - Team logos and player photos are fetched by the browser from `a.espncdn.com`. Unless the session's environment allows that host,
   screenshots show color bars and no photos; that is the intended fallback, not a bug.
