@@ -33,7 +33,7 @@ def main():
         js = m.group(1) + '\nvar L = ' + json.dumps({'model': mod, 'teams': T, 'grid': L['grid']}) + ';\nvar by = {}; L.teams.forEach(function(t){ by[t.id] = t; });\n' + \
             'var out = ' + json.dumps([[a['id'], b['id'], s] for a, b, s in pairs]) + '.map(function(p){ var r = MODEL.predict(L.model, by[p[0]], by[p[1]], p[2]); return [r.margin, r.win, r.poss]; });\n' + \
             'var none = MODEL.predict(L.model, by[' + str(T[0]['id']) + '], null, "H");\n' + \
-            'var z = [0, 0, 0, 0, 0], stray = 0; L.grid.forEach(function(c){ var a = MODEL.zone(c[0], c[1], 0), b = MODEL.zone(c[0], c[1], 2); if (!(a >= 0 && a <= 2) || !(b === 3 || b === 4)) stray++; else { z[a] += c[2]; z[b] += c[4]; } });\n' + \
+            'var z = MODEL.ZONES.map(function(){ return 0; }), stray = 0; L.grid.forEach(function(c){ var a = MODEL.zone(c[0], c[1], 0), b = MODEL.zone(c[0], c[1], 2); if (!MODEL.ZONES[a] || MODEL.ZONES[a].three || !MODEL.ZONES[b] || !MODEL.ZONES[b].three) stray++; else { z[a] += c[2]; z[b] += c[4]; } });\n' + \
             'console.log(JSON.stringify({out: out, none: [none.margin, none.win, none.poss], z: z, stray: stray, zones: MODEL.ZONES.length}));\n'
         with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(js); name = f.name
         r = subprocess.run([node, name], capture_output=True, text=True); os.remove(name)

@@ -41,7 +41,7 @@ const rows = sel => $$(sel + ' tbody tr').length;
 // a season without shot locations has no shot profile on the Team tab and no chart on Shot Charts
 const noShots = () => { const L = w.NCAA_APP.store.league[w.NCAA_APP.state.season]; return !!L && !L.shots; };
 const teamReady = () => rows('#tm-sched table') > 0 && $('#tm-ptable') && (noShots() || rows('#tm-profile table') === 5);
-const shotsReady = () => rows('#sh-zones table') === 6;
+const shotsReady = () => rows('#sh-zones table') === 11;      // ten zones and the total
 
 (async () => {
   await wait(150);
