@@ -14,10 +14,19 @@ does not.
 - **Ratings.** All of Division I (365 teams in 2025-26) in one sortable table: record, conference record, and each team's net,
   offense and defense rating in points per 100 possessions, its pace and the strength of its schedule so far. A second set of
   columns has the four factors, for and against. A menu narrows the table to one conference, a box filters by name. The number at
-  the left is always the team's place by net rating in all of Division I.
-- **Team.** One team in one season: a band in its colors, its ratings with its place in each, the four factors beside the Division I
-  average, where its shots come from and how opponents shoot against it, its players per game, and its schedule: results, and for
-  games still to come the chance to win and the margin the ratings expect, which add up to a projected record.
+  the left is always the team's place by net rating in all of Division I. A cell is red on the better side of the Division I
+  average and blue on the worse, deepest for the column's best and worst; pace and schedule, which have no better end, carry a
+  bar that is longer the higher the figure instead. The headings stay at the top of the window while the page scrolls, on a
+  phone too. "Chart" draws the same teams as a picture, offense across and defense up, with lines of equal net rating: the 25
+  best are picked out (10 on a phone), or the teams the conference menu and the name box leave, each with its logo where there
+  is room and as a dark dot where there is not, and the reader's team is ringed in gold. Pointing at a team reads it and a click
+  opens it; on a touch screen the first tap reads and the second opens.
+- **Team.** One team in one season: a band in its colors with its next game and the chance to win it, its ratings with its place
+  in each and the same figures a season earlier, the four factors with a bar from the middle team of Division I to this team's
+  place, where its shots come from and how opponents shoot against it, its players per game, and its schedule: results, and for
+  games still to come the chance to win and the margin the ratings expect, which add up to a projected record. Each game has a
+  bar for its margin, a win to the right and a loss to the left, outlined for a game still to come. The next game is the first
+  one without a result from today on, so a game whose result has not arrived yet is not announced as still to come.
 - **Shot Charts.** A team's shots, its opponents' shots, or one player's, on a half court drawn as it is marked. By zone: ten zones
   that follow the court's own lines (the rim, the paint, mid-range and above the break each in three parts, the two corners), each
   with its percentage and its share of the shots, colored against the Division I percentage from the same zone. Or as a shot map:
@@ -76,7 +85,7 @@ that; its ratings differ a little from the full build's, because each season sta
 ### Why the page is in pieces
 
 The NBA dashboard is one file with 30 teams in it. Division I has 365 teams, about 6,300 games and 740,000 shots a season, so the
-page carries only the league table of the season in progress (about 200 KB with the page itself) and everything else is fetched
+page carries only the league table of the season in progress (about 240 KB with the page itself) and everything else is fetched
 when asked for:
 
     docs/index.html                     the page, with the league table of the season in progress

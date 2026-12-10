@@ -1,6 +1,6 @@
 // Drives the built page the way a reader would, without a browser: node smoke_test.js docs/index.html   (needs npm ci)
-// Every tab, every season, every sort, a spread of teams and players, the search box, the favorite button, keyboard and address-bar
-// routes. It fails (exit 1) on a script error, a rejected promise, text that reads NaN or undefined, or a link whose id is empty:
+// Every tab, every season, every sort, the ratings chart, a spread of teams and players, the search box, the favorite button, keyboard
+// and address-bar routes. It fails (exit 1) on a script error, a rejected promise, text that reads NaN or undefined, or a link whose id is empty:
 // a name marked data-team or data-pid that would open nothing. The team files are read from disk beside the page.
 const { JSDOM, VirtualConsole } = require('jsdom'); const fs = require('fs'), path = require('path');
 const page = process.argv[2]; if (!page) { console.log('usage: node smoke_test.js docs/index.html'); process.exit(2); }
@@ -69,7 +69,35 @@ const shotsReady = () => rows('#sh-zones table') === 11;      // ten zones and t
     for (const k of $$('#rt-table .sortbtn').map(b => b.getAttribute('data-k'))) for (let i = 0; i < 2; i++) { click($('#rt-table .sortbtn[data-k="' + k + '"]')); sorts++; if (rows('#rt-table') !== L.teams.length) fail('sorting by ' + k + ' lost rows'); }
     scan('Ratings, ' + set);
   }
-  const r0 = $('input[name=rt-cols][value=ratings]'); r0.checked = true; r0.dispatchEvent(new w.Event('change', { bubbles: true }));
+  // the chart: a mark for every team, the conference menu and the name box pick teams out, a logo is a link and says who it is
+  const pickCols = v => { const r = $('input[name=rt-cols][value=' + v + ']'); r.checked = true; r.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const marks = () => $$('#rt-chart circle.d').length + $$('#rt-chart .sc-pt').length, picked = () => $$('#rt-chart circle.d.on').length + $$('#rt-chart .sc-pt').length;
+  pickCols('chart');
+  if ($('#rt-chartcard').hidden || !$('#rt-tablecard').hidden) fail('Chart did not take the table’s place');
+  if (marks() !== L.teams.length) fail('the chart draws ' + marks() + ' teams of ' + L.teams.length);
+  if (picked() !== L.teams.filter(t => t.rank <= 25).length) fail('the chart picks out ' + picked() + ' teams, not the 25 best');
+  scan('Ratings, chart');
+  const inConf = L.teams.filter(t => String(t.conf) === confs[0]).length; change($('#rt-conf'), confs[0]);
+  if (marks() !== L.teams.length || picked() !== inConf) fail('the chart of a conference draws ' + marks() + ' teams and picks out ' + picked() + ' of its ' + inConf);
+  scan('Ratings, chart of a conference');
+  $('#rt-q').value = 'zzzz no such team'; $('#rt-q').dispatchEvent(new w.Event('input', { bubbles: true }));
+  if (marks() !== L.teams.length || picked() !== 0) fail('the chart with a name nobody has picks out ' + picked() + ' teams'); scan('Ratings, chart, nothing matches');
+  $('#rt-q').value = ''; $('#rt-q').dispatchEvent(new w.Event('input', { bubbles: true })); change($('#rt-conf'), '');
+  const mark = $('#rt-chart .sc-pt'), markTeam = mark && L.byId[mark.getAttribute('data-team')];
+  if (!mark) fail('the chart has no logo to open'); else {
+    mark.dispatchEvent(new w.FocusEvent('focusin', { bubbles: true }));
+    if ($('#rt-tip').hidden || $('#rt-tip').textContent.indexOf(markTeam.short) < 0) fail('a team on the chart does not say who it is when it has the focus');
+    mark.dispatchEvent(new w.FocusEvent('focusout', { bubbles: true })); if (!$('#rt-tip').hidden) fail('the chart’s note stays when the focus has gone');
+    // as a finger does it: the first press reads the team, the second opens it
+    click(mark); if (shown() !== 'ratings' || $('#rt-tip').hidden || $('#rt-tip').textContent.indexOf(markTeam.short) < 0) fail('the first press on a team on the chart did not read it');
+    click(mark); if (shown() !== 'team' || app.state.team !== markTeam.id) fail('the second press on a team on the chart did not open ' + markTeam.short);
+    await until(teamReady, 'the team a logo on the chart opened'); click($('#tab-ratings'));
+    if (app.state.cols !== 'chart' || marks() !== L.teams.length) fail('coming back to Ratings did not bring the chart back');
+  }
+  pickCols('ratings');
+  // the copy of the headings that stays at the top of the window has the table's headings, and sorts
+  if ($$('#rt-clone .sortbtn').length !== $$('#rt-table .sortbtn').length) fail('the headings that stay have ' + $$('#rt-clone .sortbtn').length + ' buttons, the table ' + $$('#rt-table .sortbtn').length);
+  click($('#rt-clone .sortbtn[data-k="off"]')); if (app.state.sort !== 'off' || !$('#rt-clone .sortbtn[data-k="off"]').classList.contains('on')) fail('the headings that stay did not sort the table');
   // the default order is by net rating, best first, and the place printed at the left is that order
   click($('#rt-table .sortbtn[data-k="net"]')); if ($('#rt-table tbody tr td').textContent !== '1') click($('#rt-table .sortbtn[data-k="net"]'));
   // teams level on net rating share a place, and the next place is skipped: 1, 2, 2, 4
@@ -77,7 +105,7 @@ const shotsReady = () => rows('#sh-zones table') === 11;      // ten zones and t
   const tied = L.teams.filter(t => L.teams.some(u => u !== t && u.net === t.net))[0];
 
   // every season: the table, then a team and its shots
-  let teamsOpened = 0, playersOpened = 0, seasonsOpened = 0, without = 0;
+  let teamsOpened = 0, playersOpened = 0, seasonsOpened = 0, without = 0, befores = 0;
   for (const y of META.seasons.slice().reverse()) {
     click($('#tab-ratings')); change($('#rt-season'), String(y));
     await until(() => app.store.league[y] && rows('#rt-table') >= 300, 'the ' + y + ' league table');
@@ -97,6 +125,24 @@ const shotsReady = () => rows('#sh-zones table') === 11;      // ten zones and t
       if (parseInt($('#tm-tiles .tile i').textContent, 10) !== t.rank) fail(y + ' ' + t.short + ': place ' + t.rank + ' on Ratings, "' + $('#tm-tiles .tile i').textContent + '" on its own page');
       const T = app.store.team[y + '/' + t.id];
       if (rows('#tm-sched table') !== T.games.length) fail(y + ' ' + t.short + ': ' + rows('#tm-sched table') + ' schedule rows for ' + T.games.length + ' games');
+      // a margin bar for every game with a result or a rated opponent; a place bar for each of the eight factors
+      const barred = T.games.filter(g => g.r || LY.byId[g.o]).length;
+      if ($$('#tm-sched td.mbc .mb').length !== barred) fail(y + ' ' + t.short + ': ' + $$('#tm-sched td.mbc .mb').length + ' margin bars for ' + barred + ' games with a margin');
+      if (t.f && $$('#tm-factors .pb').length !== 8) fail(y + ' ' + t.short + ': ' + $$('#tm-factors .pb').length + ' place bars for the eight factors');
+      // the next game in the band, in the season in progress only, and naming the opponent
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), from = LY.asof > today ? LY.asof : today;
+      const next = y === cur ? T.games.filter(g => !g.r && g.d >= from)[0] : null;
+      if ($('#tm-next').hidden !== !next) fail(y + ' ' + t.short + ': the next game is ' + (next ? 'missing from' : 'shown in') + ' the band');
+      if (next && LY.byId[next.o] && ($('#tm-next').textContent.indexOf(LY.byId[next.o].short) < 0 || !/% to win/.test($('#tm-next').textContent))) fail(y + ' ' + t.short + ': the band’s next game reads "' + $('#tm-next').textContent + '"');
+      // under each figure, the season before, where the page has it
+      if (META.seasons.indexOf(y - 1) >= 0) {
+        const before = META.labels[String(y - 1)];
+        if (await until(() => app.store.league[y - 1] && $('#tm-tiles em[data-was=net]').textContent.trim().length > 1, y + ' ' + t.short + ': the season before under the tiles')) {
+          const had = !!app.store.league[y - 1].byId[t.id], said = $$('#tm-tiles em[data-was]').filter(e => e.textContent.indexOf(before + ': ') === 0).length;
+          if (said !== (had ? 6 : 0)) fail(y + ' ' + t.short + ': ' + said + ' tiles give ' + before + ', and the team ' + (had ? 'was' : 'was not') + ' in Division I then');
+          befores++;
+        }
+      } else if ($$('#tm-tiles em[data-was]').some(e => e.textContent.trim())) fail(y + ' ' + t.short + ': a tile gives a season the page does not have');
       scan(y + ' ' + t.short);
       for (const k of $$('#tm-players .sortbtn').map(b => b.getAttribute('data-pk'))) { click($('#tm-players .sortbtn[data-pk="' + k + '"]')); sorts++; }
       scan(y + ' ' + t.short + ', players sorted');
@@ -153,6 +199,7 @@ const shotsReady = () => rows('#sh-zones table') === 11;      // ten zones and t
   if (part) { $('#mast-q').value = part.short.split(' ').pop().toLowerCase(); $('#mast-q').dispatchEvent(new w.Event('change', { bubbles: true })); await until(() => $('#tm-name').textContent === part.name && teamReady(), 'the search box to find ' + part.short + ' by the last word of its name'); }
   $('#mast-q').value = target.short; $('#mast-q').dispatchEvent(new w.Event('change', { bubbles: true })); await until(() => $('#tm-name').textContent === target.name && teamReady(), 'the search box again');
   click($('#tab-ratings')); if ($$('#rt-table tr.fav').length !== 1) fail('the favorite team’s row is not marked');
+  pickCols('chart'); if ($$('#rt-chart .sc-pt.fav').length !== 1 || $('#rt-chart .sc-pt.fav').getAttribute('data-team') !== String(target.id)) fail('the favorite team is not ringed on the chart'); pickCols('ratings');
   const first = $('#rt-table [data-team]'), firstId = first.getAttribute('data-team'); key(first, 'Enter');
   await until(() => shown() === 'team' && String(app.state.team) === firstId && teamReady(), 'Enter on a team’s name');
   click($('#tm-fav')); click($('#tm-fav')); click($('#tm-fav')); if (w.localStorage.getItem('ncaa-fav') !== firstId) fail('the favorite button did not toggle');
@@ -162,13 +209,14 @@ const shotsReady = () => rows('#sh-zones table') === 11;      // ten zones and t
   for (const [hash, test, what] of [['#team?t=' + target.id + '&s=' + old, () => shown() === 'team' && app.state.season === old && $('#tm-name').textContent.length > 1 && teamReady(), 'a team in an earlier season by address'],
                                     ['#shots?t=' + target.id + '&p=opp&v=shots', () => shown() === 'shots' && app.state.who === 'opp' && app.state.view === 'shots' && shotsReady(), 'a defense chart by address'],
                                     ['#ratings?c=' + confs[0] + '&v=factors', () => shown() === 'ratings' && app.state.cols === 'factors' && rows('#rt-table') > 0 && rows('#rt-table') < 40, 'a conference by address'],
+                                    ['#ratings?v=chart', () => shown() === 'ratings' && app.state.cols === 'chart' && !$('#rt-chartcard').hidden && $$('#rt-chart circle.d').length > 300, 'the chart by address'],
                                     ['#team?t=999999999', () => shown() === 'team' && teamReady() && !$('#tm-swap').hidden && $('#tm-swap').textContent.length > 20, 'a team that does not exist by address, with a note saying so'],
                                     ['#shots?t=' + target.id + '&p=1', () => shown() === 'shots' && app.state.who === 'team' && shotsReady(), 'a player that does not exist by address'],
                                     ['#about', () => shown() === 'about' && $('#about-body').textContent.length > 800, 'About by address']]) {
     w.location.hash = hash; await wait(30); if (await until(test, what)) scan(what);
   }
   if (!/How well they predict/.test($('#about-body').textContent)) console.log('note: About says nothing about how the ratings predict (static/ratingtest.json was not there at build time)');
-  console.log('seasons: ' + seasonsOpened + ' (' + without + ' team pages in seasons without shot charts) | tabs and states read: ' + scans + ' | teams opened: ' + teamsOpened + ' | players opened: ' + playersOpened + ' | sorts: ' + sorts + ' | files fetched: ' + fetched + ' | drawing calls: ' + draws);
+  console.log('seasons: ' + seasonsOpened + ' (' + without + ' team pages in seasons without shot charts) | tabs and states read: ' + scans + ' | teams opened: ' + teamsOpened + ' | players opened: ' + playersOpened + ' | team pages with the season before: ' + befores + ' | sorts: ' + sorts + ' | files fetched: ' + fetched + ' | drawing calls: ' + draws);
   if (!draws) fail('the shot chart never drew');
   if (teamsOpened < 2 * seasonsOpened || seasonsOpened !== META.seasons.length) fail('only ' + teamsOpened + ' team pages opened in ' + seasonsOpened + ' of ' + META.seasons.length + ' seasons');
   if (META.seasons.some(y => !META.has[String(y)].shots) && !without) fail('no season without shot charts was opened');

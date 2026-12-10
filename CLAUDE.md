@@ -108,13 +108,31 @@ and prints a table and, for each alternative setting, the number of seasons in w
   needs its `room`. Check them at 390 px and 320 px after any change to the court. The key under the chart is written by
   `drawChart` from the marks it drew, so the two cannot disagree.
 - The canvas reads its colors with `cssVar(name, fallback)`; give every new color a fallback, because the tests have no stylesheet.
+- A table cell is shaded by `heat`: in proportion to the distance from the Division I average, full strength only at the column's
+  best and worst. Shading by capped standard deviations made the top of the table one flat block; do not go back to it. A column
+  with no better end (`d: 0` in `COLS`: pace, schedule) is never red or blue; it gets `dataBar`.
+- The Ratings chart (`renderScatter`) is an SVG with the logos laid over it, placed in percentages so it keeps its shape at any
+  width. A logo that does not come turns into a dot with the team's name (CSS on `.sc-pt`), in whichever of the team's colors
+  shows on the card (`showsOn`). Every click in the chart, on a logo too, goes through the nearest team (`scatNear`) and stops
+  there: a logo can cover another team's dot, and what opens has to be the team the note just named. A finger reads on the first
+  tap and opens on the second. Only the keyboard uses a logo as a link.
+- The Ratings table's headings stay at the top of the window by a copy (`#rt-stick`, `syncHead`), not by `position: sticky` on
+  the table: nothing sticks to the window from inside a box that scrolls sideways, which the table's is on a phone. Do not make
+  that box scroll up and down as well to get around it; it was tried, and a finger dragged on the table then moved the box and
+  not the page. The copy takes its column widths from the table, so anything that changes them has to end in `syncHead`
+  (a ResizeObserver on the table does it where the browser has one).
+- jsdom has no layout: the smoke test cannot see a width, a scroll position or where a pointer is. Anything that depends on them
+  (the headings that stay, the chart's pointer, a table running over its card) has to be driven in a real browser, at 390 px
+  with touch as well as at a desk width, before it is called done.
+- On a chart, a team color goes on a mark only where it shows (3 to 1 against what is behind it); 365 teams include navy on a
+  dark page and white on a light one. Text beside a mark stays in the page's ink.
 
 ## Working in a Claude Code cloud session (claude.ai/code)
 - `scripts/install_pkgs.sh` runs at session start and installs the Python and Node dependencies; `raw/` starts empty, so the first
   build downloads the source files from the sportsdataverse GitHub releases.
 - Serve `docs/` over http (`python -m http.server` inside it, or let `page_shots.js` do it): from `file://` the page cannot fetch
   its team files. A view opens by its address: `#ratings`, `#team`, `#shots`, `#about`, with the state after a question mark
-  (`#team?t=130&s=2026`, `#shots?t=130&p=opp&v=shots`, `#ratings?c=7&v=factors`). The reader's team is `localStorage['ncaa-fav']`
+  (`#team?t=130&s=2026`, `#shots?t=130&p=opp&v=shots`, `#ratings?c=7&v=factors`, `#ratings?v=chart`). The reader's team is `localStorage['ncaa-fav']`
   (a team id), read once when the page loads. `window.NCAA_APP` exposes the state and the loaded files.
 - Team logos and player photos are fetched by the browser from `a.espncdn.com`. Unless the session's environment allows that host,
   screenshots show color bars and no photos; that is the intended fallback, not a bug.
