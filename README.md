@@ -18,8 +18,11 @@ does not.
 - **Team.** One team in one season: a band in its colors, its ratings with its place in each, the four factors beside the Division I
   average, where its shots come from and how opponents shoot against it, its players per game, and its schedule: results, and for
   games still to come the chance to win and the margin the ratings expect, which add up to a projected record.
-- **Shot Charts.** A team's shots, its opponents' shots, or one player's, on a half court: by zone (made, attempted and percentage
-  in each, colored against the Division I percentage from the same zone) or shot by shot.
+- **Shot Charts.** A team's shots, its opponents' shots, or one player's, on a half court drawn as it is marked. By zone: ten zones
+  that follow the court's own lines (the rim, the paint, mid-range and above the break each in three parts, the two corners), each
+  with its percentage and its share of the shots, colored against the Division I percentage from the same zone. Or as a shot map:
+  one player's shots one by one, made and missed, or a whole team's as how many came from each square foot. Red is always the
+  better side for the team on show, so on a defense it marks where opponents shoot below the average.
 - **About.** Where the data comes from, how the ratings work, and how well they predicted games they had not seen.
 
 The reader can mark one team as theirs (the star on the Team tab). It is kept in the browser, its row is gold on Ratings, and the

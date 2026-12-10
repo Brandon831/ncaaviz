@@ -92,8 +92,8 @@ and prints a table and, for each alternative setting, the number of seasons in w
 ## Style
 - Typographic apostrophes and quotes in text the reader sees. `template.html` is UTF-8 and holds the characters themselves.
 - Big Shoulders Display for headlines and large numbers, Source Sans 3 for text; flat panels, 4 px radius, no gradients or shadows;
-  gold (`--gold`) only for the active tab, the reader's team and first place. Red is better than average and blue worse, except on
-  the shot chart, where red is above the Division I percentage and blue below.
+  gold (`--gold`) only for the active tab, the reader's team and first place. Red is better than average and blue worse,
+  everywhere: on a defense's shot chart red is where opponents shoot below the Division I percentage (`zoneTint`'s `flip`).
 - Every number shown should be reproducible from the data files; when a figure is quoted in prose, keep the prose dynamic.
 - Logos and player photos are ESPN's, fetched by the reader's browser and not stored in the repository. The helpers are in
   `template.html`: `UI.logo(team, px)`, `UI.photo(pid)`, `UI.band(el, pid, team)` for a band in a team's colors, `UI.watermark(team)`
@@ -101,6 +101,10 @@ and prints a table and, for each alternative setting, the number of seasons in w
   has to leave the page whole without its picture.
 - A band's colors come from `UI.tones`, which makes sure white text reads on it (4.5 to 1). There are 365 pairs of team colors,
   some of them both pale; do not judge a band by one team.
+- The shot chart is a half court as it is marked (`drawChart`): the zones are tinted under the court's lines and follow them (the
+  lane is the paint zone, the three-point line bounds mid-range), so it reads as a court first. `MODEL.zone` and the shapes
+  `drawChart` fills are two statements of the same zones: change them together. Zone labels sit at fixed spots inside their
+  zones; check them at 390 px after any change to the court.
 - The canvas reads its colors with `cssVar(name, fallback)`; give every new color a fallback, because the tests have no stylesheet.
 
 ## Working in a Claude Code cloud session (claude.ai/code)

@@ -49,16 +49,19 @@ const flat = a => a.reduce((o, v) => o.concat(Array.isArray(v) ? flat(v) : [v]),
   let checked = 0;
   for (const [name, who, view, wide] of views) {
     width = wide || 628; log = []; app.state.team = team.id; app.state.who = who; app.state.view = view; app.state.last = null; app.show('shots');
-    if (!await until(() => app.state.last && d.querySelectorAll('#sh-zones tbody tr').length === 6, name)) continue;
+    if (!await until(() => app.state.last && d.querySelectorAll('#sh-zones tbody tr').length === 11, name)) continue;
     const cv = d.getElementById('court');
     const nums = log.map(c => [c[0], flat(c[1]).filter(v => typeof v === 'number')]);
     const badCmd = nums.filter(c => c[1].some(v => !isFinite(v)));
     if (badCmd.length) fail(name + ': ' + badCmd.length + ' drawing commands carry NaN or Infinity, the first is ' + badCmd[0][0] + '(' + badCmd[0][1].join(', ') + ')');
     const paths = log.filter(c => /^(moveTo|lineTo|arc|rect|fillRect|strokeRect)$/.test(c[0])).length, texts = log.filter(c => c[0] === 'fillText').length;
     if (paths < 15) fail(name + ': only ' + paths + ' path commands: the court was not drawn');
-    // a desk chart writes a percentage and a count in each of six places; a phone's leaves the count out of the two corners and the rim
-    if (view === 'zones' && texts !== (wide ? 9 : 12)) fail(name + ': ' + texts + ' labels drawn, expected ' + (wide ? 9 : 12));
-    if (view === 'shots' && who !== 'opp' && app.state.last.shots.length && log.filter(c => c[0] === 'arc').length < app.state.last.shots.length - app.state.last.tl.far) fail(name + ': fewer dots than shots');
+    // a desk chart writes a percentage and a share of the shots in each of ten zones; a phone's leaves the share out of the two corners and the rim
+    if (view === 'zones' && texts !== (wide ? 17 : 20)) fail(name + ': ' + texts + ' labels drawn, expected ' + (wide ? 17 : 20));
+    // one player's shots are drawn one by one; a whole team's as a dot for each square foot shots came from
+    const arcs = log.filter(c => c[0] === 'arc').length, L0 = app.state.last;
+    if (view === 'shots' && !L0.map && L0.shots.length && arcs < L0.shots.length - L0.tl.far) fail(name + ': fewer dots than shots');
+    if (view === 'shots' && L0.map && L0.shots.length && arcs < new Set(L0.shots.map(s => s[0] + ',' + s[1])).size) fail(name + ': fewer dots than places shots came from');
     const px = cv.pixels(); const seen = new Set(); for (let i = 0; i < px.length; i += 4 * 97) seen.add(px[i] + ',' + px[i + 1] + ',' + px[i + 2] + ',' + px[i + 3]);
     if (seen.size < 3) fail(name + ': the picture is blank (' + seen.size + ' colors)');
     fs.writeFileSync(path.join(os.tmpdir(), 'court-' + name + '.png'), cv.toPNG());
