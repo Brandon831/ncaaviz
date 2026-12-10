@@ -142,11 +142,22 @@ Three more things about older seasons:
   season. ESPN gives every school the conference it is in today, so a school that joined Division I later turns up in earlier
   seasons with a conference and one to three games; it was an opponent from another division then. The fewest for a real member
   is five (Howard in 2020-21, the season cut short by the pandemic).
-- **A conference game is one that counts in the standings**, which leaves out the conference tournament. From 2023-24 ESPN types
-  every tournament game as one. Before that a conference-tournament game is told by carrying its event's name, and a name alone is
-  not enough, because ESPN also puts venues and television titles there (Clemson's 2015-16 home games are all named "AT GREENVILLE
-  SC"). So in those seasons a named conference game is a tournament game if it is played from February 25 on and its event has at
-  least three such games, or its name says playoff, tournament or championship (`_conf_tournament` in `source_espn.py`).
+- **A conference game is one that counts in the standings**, which leaves out the conference tournament and early-season events
+  in which two members of a conference happen to meet. From 2023-24 ESPN types every such game as a tournament game, and that is
+  trusted. Before that they are told only by carrying their event's name, and a name alone is not enough, because ESPN also puts
+  venues and television titles there (Clemson's 2015-16 home games are all named "AT GREENVILLE SC"). So in those seasons a named
+  game that ESPN flags as a conference game is left out in two cases (`_conf_tournament` in `source_espn.py`):
+  - it is played from February 25 on, and its event has at least three such games or is called a playoff, tournament or
+    championship;
+  - it is played before February 25 on a neutral floor, and is before January 1 or in an event with at least three such games.
+
+  Thirty-three conference records checked against the seasons themselves all come out right, and every conference's wins equal
+  its losses in every season. Three things remain:
+  - one game of December 2021 between two conference members on a neutral floor is left out and counted;
+  - a forfeit is not a result here (ESPN records it as 2-0), so where a conference counted forfeits a record is short: 17 games,
+    most of them in 2021-22 and 2022-23;
+  - a meeting of two conference members that was scheduled as a non-conference game is counted, because ESPN flags any game
+    between two members. It is rare: four teams are a game over their conference's schedule in 2022-23.
 - **A few games are missing from the source altogether.** Two of the nineteen champions from 2006 to 2025 are a game short of
   their real record (Kansas in 2007-08, Villanova in 2015-16). Nothing here can recover them.
 

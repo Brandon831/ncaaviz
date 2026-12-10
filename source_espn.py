@@ -146,20 +146,30 @@ def season_ready(raw, league, y, refresh=True):
 
 
 def _conf_tournament(s, y):
-    """Which rows of a schedule are conference-tournament games that ESPN did not type as tournament games.
+    """Which rows of a schedule ESPN flags as conference games but which do not count in the standings: conference-tournament
+    games it did not type as tournament games, and games between two members of a conference in an early-season event.
 
-    From 2023-24 ESPN types every game (an ordinary one is 'STD', a tournament game 'TRNMNT'), and that is trusted as it stands.
-    Before, nearly every game is typed 'N/A' and a conference-tournament game is told only by carrying its event's name. A name
-    alone is not enough: ESPN also puts venues, television titles and make-up notes there (Clemson's 2015-16 home games are all
-    named "AT GREENVILLE SC"). So a named game is a tournament game if it is played from February 25 on (no conference tournament
-    in these files begins earlier, and few regular-season games carry a name that late) and either its event has at least three
-    such games or its name says playoff, tournament or championship (the Ivy League's one-game playoff of 2015)."""
+    From 2023-24 ESPN types every game (an ordinary one is 'STD', a tournament or event game 'TRNMNT'), and that is trusted as it
+    stands. Before, nearly every game is typed 'N/A' and such a game is told only by carrying its event's name. A name alone is
+    not enough: ESPN also puts venues, television titles and make-up notes there (Clemson's 2015-16 home games are all named
+    "AT GREENVILLE SC"). So, in those seasons, a named game that ESPN flags as a conference game is left out when it is
+
+    - played from February 25 on (no conference tournament in these files begins earlier), and either its event has at least
+      three such games or its name says playoff, tournament or championship (the Ivy League's one-game playoff of 2015); or
+    - played before February 25 on a neutral floor, and either before January 1 or in an event with at least three such games
+      (Butler and Georgetown in the Battle 4 Atlantis of 2014; the twelve games of the Southland Tip-Off in January 2022).
+
+    Measured on 2013-14 to 2022-23, this leaves out every conference-tournament game and 21 event games, keeps every named
+    regular-season game, and wrongly leaves out one (a December 2021 game between two conference members on a neutral floor)."""
     typ = s.type_abbreviation.astype(str)
     if (typ == 'STD').mean() > 0.5: return pd.Series(False, index=s.index)
     note = s.notes_headline.fillna('').astype(str).str.strip(); event = note.str.split(' - ').str[0].str.upper()
-    late = s.conference_competition.fillna(False).astype(bool) & (note != '') & (s.game_date.astype(str).str[:10] >= f'{y}-02-25')
-    many = event.map(event[late].value_counts()).fillna(0) >= 3
-    return late & (many | note.str.contains('playoff|tournament|championship', case=False, regex=True))
+    day = s.game_date.astype(str).str[:10]; named = s.conference_competition.fillna(False).astype(bool) & (note != '')
+    late = named & (day >= f'{y}-02-25')
+    tournament = late & ((event.map(event[late].value_counts()).fillna(0) >= 3) | note.str.contains('playoff|tournament|championship', case=False, regex=True))
+    away = named & ~late & s.neutral_site.fillna(False).astype(bool)
+    showcase = away & ((day < f'{y}-01-01') | (event.map(event[away].value_counts()).fillna(0) >= 3))
+    return tournament | showcase
 
 
 def conference_names(raw, league, y, refresh=False, settle=False):
