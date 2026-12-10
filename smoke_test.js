@@ -87,11 +87,17 @@ const shotsReady = () => rows('#sh-zones table') === 11;      // ten zones and t
   if (!mark) fail('the chart has no logo to open'); else {
     mark.dispatchEvent(new w.FocusEvent('focusin', { bubbles: true }));
     if ($('#rt-tip').hidden || $('#rt-tip').textContent.indexOf(markTeam.short) < 0) fail('a team on the chart does not say who it is when it has the focus');
-    click(mark); if (shown() !== 'team' || app.state.team !== markTeam.id) fail('a logo on the chart did not open ' + markTeam.short);
+    mark.dispatchEvent(new w.FocusEvent('focusout', { bubbles: true })); if (!$('#rt-tip').hidden) fail('the chart’s note stays when the focus has gone');
+    // as a finger does it: the first press reads the team, the second opens it
+    click(mark); if (shown() !== 'ratings' || $('#rt-tip').hidden || $('#rt-tip').textContent.indexOf(markTeam.short) < 0) fail('the first press on a team on the chart did not read it');
+    click(mark); if (shown() !== 'team' || app.state.team !== markTeam.id) fail('the second press on a team on the chart did not open ' + markTeam.short);
     await until(teamReady, 'the team a logo on the chart opened'); click($('#tab-ratings'));
     if (app.state.cols !== 'chart' || marks() !== L.teams.length) fail('coming back to Ratings did not bring the chart back');
   }
   pickCols('ratings');
+  // the copy of the headings that stays at the top of the window has the table's headings, and sorts
+  if ($$('#rt-clone .sortbtn').length !== $$('#rt-table .sortbtn').length) fail('the headings that stay have ' + $$('#rt-clone .sortbtn').length + ' buttons, the table ' + $$('#rt-table .sortbtn').length);
+  click($('#rt-clone .sortbtn[data-k="off"]')); if (app.state.sort !== 'off' || !$('#rt-clone .sortbtn[data-k="off"]').classList.contains('on')) fail('the headings that stay did not sort the table');
   // the default order is by net rating, best first, and the place printed at the left is that order
   click($('#rt-table .sortbtn[data-k="net"]')); if ($('#rt-table tbody tr td').textContent !== '1') click($('#rt-table .sortbtn[data-k="net"]'));
   // teams level on net rating share a place, and the next place is skipped: 1, 2, 2, 4
@@ -121,10 +127,11 @@ const shotsReady = () => rows('#sh-zones table') === 11;      // ten zones and t
       if (rows('#tm-sched table') !== T.games.length) fail(y + ' ' + t.short + ': ' + rows('#tm-sched table') + ' schedule rows for ' + T.games.length + ' games');
       // a margin bar for every game with a result or a rated opponent; a place bar for each of the eight factors
       const barred = T.games.filter(g => g.r || LY.byId[g.o]).length;
-      if ($$('#tm-sched td.dk .mb').length !== barred) fail(y + ' ' + t.short + ': ' + $$('#tm-sched td.dk .mb').length + ' margin bars for ' + barred + ' games with a margin');
+      if ($$('#tm-sched td.mbc .mb').length !== barred) fail(y + ' ' + t.short + ': ' + $$('#tm-sched td.mbc .mb').length + ' margin bars for ' + barred + ' games with a margin');
       if (t.f && $$('#tm-factors .pb').length !== 8) fail(y + ' ' + t.short + ': ' + $$('#tm-factors .pb').length + ' place bars for the eight factors');
       // the next game in the band, in the season in progress only, and naming the opponent
-      const next = y === cur ? T.games.filter(g => !g.r && g.d >= LY.asof)[0] : null;
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), from = LY.asof > today ? LY.asof : today;
+      const next = y === cur ? T.games.filter(g => !g.r && g.d >= from)[0] : null;
       if ($('#tm-next').hidden !== !next) fail(y + ' ' + t.short + ': the next game is ' + (next ? 'missing from' : 'shown in') + ' the band');
       if (next && LY.byId[next.o] && ($('#tm-next').textContent.indexOf(LY.byId[next.o].short) < 0 || !/% to win/.test($('#tm-next').textContent))) fail(y + ' ' + t.short + ': the band’s next game reads "' + $('#tm-next').textContent + '"');
       // under each figure, the season before, where the page has it
