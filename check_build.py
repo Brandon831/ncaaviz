@@ -109,6 +109,14 @@ def check_teams(y, L, folder):
         m = sum(1 for j in range(2, len(s), 4) if s[j] & 1); f = sum(p['fgm'] for p in P)
         made += m; fgm += f; shots += len(s) // 4; pts_players += sum(p['pts'] for p in P)
         if f >= 50 and m < 0.9 * f: low += 1
+    # Conference games are played inside a conference. A team most of whose conference games are against teams filed elsewhere is
+    # filed under the wrong conference: the source gives older seasons' teams the conference they are in today.
+    astray = []
+    for i, T in files.items():
+        cg = [x for x in T.get('games', []) if x.get('c') and x['o'] in by_id]
+        if len(cg) >= 4 and sum(1 for x in cg if by_id[x['o']]['conf'] == by_id[i]['conf']) < 0.75 * len(cg): astray.append(by_id[i]['short'])
+    if len(astray) > 3: bad(f'{y}: {len(astray)} teams play their conference games against teams of other conferences ({", ".join(astray[:5])}...): the conferences are not this season\u2019s own')
+    elif astray: note(f'{y}: conference games mostly against other conferences: {", ".join(astray)}')
     # every result between two Division I teams is in both teams' files, the same game seen from each side
     flip = {'H': 'A', 'A': 'H', 'N': 'N'}; missing = 0
     for (a, b, d, pf, pa, s) in results:

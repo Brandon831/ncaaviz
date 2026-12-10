@@ -6,8 +6,8 @@ which the page loads when a reader asks for them.
 
     python ncaa_build.py --raw raw --out docs/index.html
 
---raw      where the source files are kept between runs (downloaded on demand: about 8 MB a season, 100 MB for one with shots)
---since    the first season to show, as the year it ends (default: the first the source has box scores for, 2005-06)
+--raw      where the source files are kept between runs (downloaded on demand: 3 to 6 MB a season, up to 100 MB for one with shots)
+--since    the first season to show, as the year it ends (default and earliest: the first whose conferences are its own, 2013-14)
 --seasons  or: how many seasons to show, ending with the one in progress (2 is enough for work on the page, and quick)
 --current  the season in progress, as the year it ends, if the build should not find it itself
 --league   which competition in source_espn.LEAGUES (default mbb, the only one built so far)

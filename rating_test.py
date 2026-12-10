@@ -13,7 +13,7 @@ team by the average home edge). Then, for each alternative, in how many seasons 
 shows in every season is worth acting on, one that shows on average and in half the seasons is not.
 
 It prints, it changes nothing: the constants at the top of ratings.py are set by hand from what this shows. With no --seasons it
-runs every finished season the build shows (about a quarter of an hour); it needs only the schedules and box scores, which it
+runs every finished season the ratings can be fitted on (source_espn's `rated_from`; a few minutes); it needs only the schedules and box scores, which it
 downloads if they are not in raw/. Rerun it before changing a constant, at most once a season, and with --write, which saves the
 result for the settings in use to static/ratingtest.json for the About tab to quote.
 """
@@ -78,7 +78,7 @@ def main():
     a = ap.parse_args(); L = src.LEAGUES[a.league]
     if not a.seasons:
         import ncaa_build
-        a.seasons = list(range(L['first'] + 1, ncaa_build.CURRENT))      # every finished season that has a season before it to start from
+        a.seasons = list(range(L['rated_from'] + 1, ncaa_build.CURRENT))      # every finished season the ratings can be fitted on that has one before it to start from
     seasons = sorted(a.seasons)
     if seasons != list(range(seasons[0], seasons[-1] + 1)): raise SystemExit('the seasons have to follow one another: each starts from the one before')
     rows = {y: ratings.game_rows(src.load_season(a.raw, a.league, y, shots=False), L) for y in range(seasons[0] - 1, seasons[-1] + 1)}

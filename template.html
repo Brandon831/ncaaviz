@@ -209,9 +209,9 @@ ul.about{padding-left:20px;max-width:80ch}ul.about li{margin:7px 0}
   <section id="view-shots" role="tabpanel" aria-labelledby="tab-shots" hidden>
     <div class="controls">
       <div class="field wide"><label for="sh-team">Team</label><select id="sh-team" data-team-menu></select></div>
-      <div class="field wide"><label for="sh-who">Shots by</label><select id="sh-who"></select></div>
+      <div class="field wide" id="sh-who-field"><label for="sh-who">Shots by</label><select id="sh-who"></select></div>
       <div class="field"><label for="sh-season">Season</label><select id="sh-season" data-season-menu></select></div>
-      <fieldset class="seg"><legend>Show</legend><div class="segbtns">
+      <fieldset class="seg" id="sh-view-field"><legend>Show</legend><div class="segbtns">
         <label><input type="radio" name="sh-view" value="zones" checked><span>Zones</span></label>
         <label><input type="radio" name="sh-view" value="shots"><span>Every shot</span></label>
       </div></fieldset>
@@ -505,7 +505,7 @@ function renderTeam(){
       var o = L.byId[g.o], open = g.o <= 0;   /* a side of a bracket not yet decided */
       var name = o ? teamLink({id:o.id, short:o.short, color:o.color, ap:g.k || 0}, 20) : '<span class="tm">' + UI.bar(null) + '<span>' + esc((T.opps[String(g.o)] || {}).short || 'Team ' + g.o) + '</span></span>';
       var res, p;
-      if (g.r) res = '<span class="nb"><span class="' + (g.r[0] > g.r[1] ? 'w' : 'lo') + '">' + (g.r[0] > g.r[1] ? 'W' : 'L') + '</span> ' + g.r[0] + '-' + g.r[1] + (g.ot ? ' (' + (g.ot > 1 ? g.ot : '') + 'OT)' : '') + '</span>';
+      if (g.r) res = '<span class="nb"><span class="' + (g.r[0] > g.r[1] ? 'w' : 'lo') + '">' + (g.r[0] > g.r[1] ? 'W' : 'L') + '</span> ' + g.r[0] + '-' + g.r[1] + '</span>' + (g.ot ? ' <span class="nb">(' + (g.ot > 1 ? g.ot : '') + 'OT)</span>' : '');
       else if (o){ p = MODEL.predict(L.model, me, o, g.s); left++; pw += p.win; res = '<span class="dim" title="This team’s chance to win, and the margin the ratings expect (plus as the favorite)"><span class="nb">' + chance(p.win) + '</span> <span class="nb">· ' + signed1(p.margin) + '</span></span>'; }
       else { other++; res = '<span class="dim">' + (open ? '–' : 'Not rated') + '</span>'; }
       if (g.x) nobox++;
@@ -598,11 +598,11 @@ function renderShots(){
   var L = league(); if (!L) return;
   var me = theTeam(L), tick = ++S.tick; fillTeamMenus(L);
   each('input[name=sh-view]', function(r){ r.checked = r.value === S.view; });
-  el('sh-stage').hidden = !L.shots; el('sh-none').hidden = !!L.shots;
+  el('sh-stage').hidden = !L.shots; el('sh-none').hidden = !!L.shots; el('sh-who-field').hidden = !L.shots; el('sh-view-field').hidden = !L.shots;
   if (!L.shots){   /* the source does not say where shots were taken that season: say so, and from when it does */
     var firstWith = META.seasons.filter(function(y){ return META.has[String(y)] && META.has[String(y)].shots; })[0];
-    el('sh-none').textContent = 'ESPN’s play-by-play does not say where shots were taken in ' + L.label + ', so there is no shot chart for ' + me.short + ' that season.' + (firstWith ? ' Shot charts begin in ' + META.labels[String(firstWith)] + '.' : '');
-    el('sh-who').innerHTML = '<option value="team">' + esc(me.short) + '</option>'; el('sh-swap').hidden = true; S.last = null; return;
+    el('sh-none').textContent = 'ESPN’s play-by-play places too few shots in ' + L.label + ' to chart them, so there is no shot chart for ' + me.short + ' that season.' + (firstWith ? ' It places every shot from ' + META.labels[String(firstWith)] + '.' : '');
+    swapNote(L, el('sh-swap')); S.last = null; return;
   }
   el('sh-zones').innerHTML = '<p class="load">Loading the shots…</p>';
   loadTeam(S.season, me.id).then(function(T){
@@ -730,10 +730,10 @@ function renderAbout(){
       '<p class="smn">Run on ' + fmtDayY(t.run) + '. The test is rating_test.py in the repository; it is rerun before the settings change.</p>';
   }
   html += '<h2>Things to keep in mind</h2><ul class="about">' +
-    '<li>ESPN covers every game that involves a Division I team. A school from another division appears only as an opponent, a few times a season, so there is no Division II or III here yet.</li>' +
+    '<li>ESPN covers every game that involves a Division I team. A school from another division appears only as an opponent, a few times a season, so there is no Division II or III here yet. A few games are missing from ESPN’s files altogether, so a record can be a game short of the real one.</li>' +
     '<li>Shot locations are the scorer’s, to the nearest foot, and many layups and dunks are placed on the same few spots beside the hoop. The zones are wide for that reason.</li>' +
-    '<li>Seasons go back to ' + META.labels[String(META.seasons[0])] + ', the first for which ESPN has box scores for nearly every game. It has results for a few seasons before that and no box scores, so those cannot be rated. The season before the first one shown is used only as the starting point of the ratings.</li>' +
-    '<li>Shot locations begin in ' + (function(){ var y = META.seasons.filter(function(k){ return META.has[String(k)].shots; })[0]; return y ? META.labels[String(y)] : 'no season yet'; })() + '. Before that ESPN located only a small sample of shots, which would mislead more than it showed, so earlier seasons have ratings, team pages and players, and no shot charts.</li>' +
+    '<li>Seasons go back to ' + META.labels[String(META.seasons[0])] + ', the first in which ESPN’s files give each team the conference it was in that season. It has box scores for earlier seasons, but it files many teams of five smaller conferences under a conference they joined years later, so those seasons are left out. Conferences are named as ESPN names them today. The season before the first one shown is used only as the starting point of the ratings.</li>' +
+    '<li>Shot charts begin in ' + (function(){ var y = META.seasons.filter(function(k){ return META.has[String(k)].shots; })[0]; return y ? META.labels[String(y)] : 'no season yet'; })() + ', the first season in which ESPN places every shot. Before that it placed a small sample of them, which would mislead more than it showed, so earlier seasons have ratings, team pages and players, and no shot charts.</li>' +
     '<li>The team logos and the player photos are ESPN’s. They are the only pictures the page does not carry itself: your browser fetches them from ESPN’s image server. If they do not come, a team gets a bar in its color and a band stands without its photo.</li>' +
     '<li>Not here yet, compared with the NBA dashboard: a Today tab, league leaders, on/off and lineup figures, projections of the conference races and the tournament field, and the page’s colors following your team.</li></ul>';
   html += '<h2>What each season has</h2><div class="tscroll"><table><thead><tr><th class="l">Season</th><th>Games</th><th title="Games between two Division I teams with a box score: the ones the ratings use">Box scores</th><th title="Games with a line for every player">Players’ lines</th><th class="l">Shot charts</th></tr></thead><tbody>' +

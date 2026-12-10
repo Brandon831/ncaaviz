@@ -5,7 +5,7 @@ and shot charts for every team and player. It is built from ESPN's play-by-play,
 [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) project republishes them every day, and it is a sibling of
 the NBA dashboard (`Brandon831/nbaviz`): the same look, the same way of building, the same kind of checks.
 
-**Status: a first version.** Three views and an About tab, every season from 2005-06, men only. The repository is private and
+**Status: a first version.** Three views and an About tab, every season from 2013-14, men only. The repository is private and
 nothing is published yet; "Publishing" below says what it takes. "What is not here yet" lists what the NBA dashboard has and this
 does not.
 
@@ -38,8 +38,8 @@ so, and brings the one asked for back when the season changes to one that has it
     node render_test.js docs/index.html
     cd docs && python -m http.server        # then open http://localhost:8000
 
-The first build downloads about 350 MB into `raw/` (8 MB for each season, and 90 MB more for each season with shot locations)
-and takes a few minutes. Later builds take about a minute plus a fresh download of the season in progress; `--no-refresh` uses the
+The first build downloads about 200 MB into `raw/` (3 to 6 MB for each season, and up to 90 MB more for each season with shot
+locations) and takes a few minutes. Later builds take about a minute plus a fresh download of the season in progress; `--no-refresh` uses the
 copy already in `raw/`. For work on the page, `--seasons 2` builds the two newest seasons in ten seconds, and every check runs on
 that; its ratings differ a little from the full build's, because each season starts from the one before and the chain is shorter. The page has to be opened from a web address, not from the file: it fetches each team's file when asked.
 
@@ -47,7 +47,7 @@ that; its ratings differ a little from the full build's, because each season sta
 |---|---|
 | `--raw DIR` | where the source files are kept between runs |
 | `--out FILE` | the page; the data files go in `data/` beside it |
-| `--since YEAR` | the first season to show, as the year it ends (default 2006, the first the source has box scores for) |
+| `--since YEAR` | the first season to show, as the year it ends (default 2014, and no earlier: see "How far back it goes") |
 | `--seasons N` | or: how many seasons to show, ending with the one in progress |
 | `--current YEAR` | the season in progress, as the year it ends, if the build should not find it itself |
 | `--no-refresh` | do not download the season in progress again |
@@ -80,7 +80,7 @@ when asked for:
     docs/data/<year>/team-<id>.json     one team: its games, its players' totals, its shots and its opponents' shots (about 35 KB
                                         for a full season)
 
-The 22 seasons from 2005-06 are 7,786 files and 55 MB: a season with shots is about 13 MB, one without about 2. A team is its ESPN
+The 14 seasons from 2013-14 are 4,999 files and 41 MB: a season with shots is about 14 MB, one without about 2. A team is its ESPN
 id, a number.
 
 ### The tables every source returns
@@ -109,26 +109,43 @@ source filled them. The women's game is a smaller step: ESPN publishes it in the
 
 Measured in December 2026 by running the build's own reader over every file the source has:
 
-| Seasons | Results | Box scores | Play-by-play | Shot locations |
+| Seasons | Box scores | Conferences | Neutral floors | Shot locations |
 |---|---|---|---|---|
-| 2002-03, 2003-04 | yes | none | almost none | none |
-| 2004-05 | yes | 86% of games | none | none |
-| 2005-06 to 2012-13 | yes | 95% rising to 100% | 21% rising to 67% of games | none |
-| 2013-14 to 2023-24 | yes | 99 to 100% | 86 to 98% of games | 6 to 14% of shots |
-| 2024-25 | yes | 100% | 98% | 27% of shots |
-| 2025-26 on | yes | 100% | 100% | 100% |
+| 2002-03, 2003-04 | none | | | none |
+| 2004-05 | 86% of games | not the season's own | not recorded | none |
+| 2005-06, 2006-07 | 95 to 96% | not the season's own | not recorded | none |
+| 2007-08 to 2012-13 | 99 to 100% | not the season's own | recorded | none |
+| 2013-14 to 2023-24 | 99 to 100% | the season's own | recorded | 6 to 14% of shots |
+| 2024-25 | 100% | the season's own | recorded | 27% of shots |
+| 2025-26 on | 100% | the season's own | recorded | 100% |
 
-Ratings, the four factors and the players' figures need box scores, so the page starts at 2005-06 (`first` in `source_espn.py`).
-Two seasons, 2005-06 and 2006-07, have box scores for 96% of their games; the page says so on Ratings and marks each such game
-"No box score" in a team's schedule: it counts in the record and nowhere else.
+**The page starts at 2013-14** (`first` in `source_espn.py`), the first season in which ESPN's files give each team the conference
+it was in that season. Before that ESPN has no group for five conferences (Big South, Ohio Valley, Southland, Summit, Great West)
+and files 15 to 41 of their teams a season under a conference they joined years later: Murray State is in the Missouri Valley in
+2005-06, sixteen years early. Conference tables and conference records would be wrong for those teams, so those seasons are left
+out, and `check_build.py` fails on a season in which teams play their conference games against teams of other conferences.
+The first draft of this work started at 2005-06, where the box scores begin, and an independent review caught it.
 
-Shot charts need every shot located, so they start at 2025-26 (`shots_since`). Before that ESPN located a small sample of shots,
-which would mislead more than it showed: a season has shot charts or it has none. The build does not read the play-by-play of the
-earlier seasons at all, which is why they cost 8 MB each to download and not 100. Substitutions also begin in 2024-25 (a quarter of
-games), so on/off and lineup figures could never go further back than that.
+**The ratings are tested from 2007-08** (`rated_from`): a rating needs box scores and to know where a game was played, not what
+conference a team is in, so `rating_test.py` uses the six seasons before 2013-14 as well.
 
-Conference membership is ESPN's for the season in question (Syracuse is in the Big East in 2007-08). Where it does not name a
-conference in a season, the name comes from the nearest season that has it. Its group for teams in no conference is "Independents".
+**Shot charts start at 2025-26** (`shots_since`), the first season in which every shot is located. Before that ESPN located a small
+sample of shots, which would mislead more than it showed: a season has shot charts or it has none. The build does not read the
+play-by-play of the earlier seasons at all, which is why they cost 3 to 6 MB each to download and not 100. Substitutions also begin
+in 2024-25 (a quarter of games), so on/off and lineup figures could never go further back than that.
+
+Three more things about older seasons:
+
+- **Division I is read from the data**: a team ESPN files under a conference, with at least five games on its schedule that
+  season. ESPN gives every school the conference it is in today, so a school that joined Division I later turns up in earlier
+  seasons with a conference and a game or two; it was an opponent from another division then.
+- **A conference game is one that counts in the standings**: flagged as a conference game and not part of a named event. ESPN
+  types conference-tournament games as tournament games only from 2023-24; before that they are told by the event's name.
+- **A few games are missing from the source altogether.** Two of the last twenty champions are a game short of their real record
+  (Kansas in 2007-08, Villanova in 2015-16). Nothing here can recover them.
+
+Conferences are named as ESPN names them today; where it leaves one unnamed in a season, the name comes from the nearest season
+that has it. Its group for teams in no conference is "Independents".
 
 ## The ratings
 
@@ -160,30 +177,32 @@ and a pace rating the same way. The net rating is offense plus defense.
 
 `rating_test.py` fits the ratings on the games before each of six dates in a season and asks for the margin of every game from
 that date to the next: November 1, when nothing has been played and the starting point is all there is, then November 15,
-December 1, January 1, February 1 and March 1. Each season starts from the one before, as the build chains them. Over the twenty
-seasons from 2006-07 to 2025-26 that is 107,697 games, none asked about twice (run on December 10, 2026):
+December 1, January 1, February 1 and March 1. Each season starts from the one before, as the build chains them. Over the eighteen
+seasons from 2008-09 to 2025-26 that is 97,625 games, none asked about twice (run on December 10, 2026; it takes about three
+minutes):
 
 | Method | Average miss, points | Winner picked |
 |---|---|---|
-| These ratings | 8.94 | 72.6% |
-| Points per 100 possessions, schedule ignored | 11.89 | 68.6% |
-| No rating: the home team by the usual edge | 11.56 | 62.1% |
+| These ratings | 8.94 | 72.5% |
+| Points per 100 possessions, schedule ignored | 11.92 | 68.5% |
+| No rating: the home team by the usual edge | 11.58 | 61.9% |
 
-The miss is 10.44 points on November 1, 9.58 in the second half of November, 9.11 in December and 8.49 by March.
+The miss is 10.32 points on November 1, 9.59 in the second half of November, 9.09 in December and 8.52 by March.
 
-The settings were chosen from that test, and it counts seasons, not only an average: a difference that shows in every season is
-worth acting on.
+The settings were chosen from that test, and it counts seasons, not only an average: a difference that shows in every season and
+is large enough to see is worth acting on.
 
-- **The first version's settings** (a pull of 150 possessions, half carried over) were chosen on three seasons. On twenty they are
-  worse in all twenty, by 0.17 points on average. Hence the change.
-- **Nothing carried over** is worse in all twenty, by 0.55.
-- **The neighbours are level.** A pull of 450 is better in 10 seasons of 20 and worse in 10, by nothing on average; carrying
-  everything over is better in 7. The settings sit on a flat top, and there is nothing left to tune here.
-- **The pull on the home edge** is worth 0.02 points and is better in 19 seasons of 20. It is there for the first week, when a
-  freely fitted home edge is two to three times too large.
+- **The first version's settings** (a pull of 150 possessions, half carried over) were chosen on three seasons. On eighteen they
+  are worse in all eighteen, by 0.17 points on average. Hence the change.
+- **Nothing carried over**, with the same pull, is worse in all eighteen, by 0.63.
+- **The neighbours are level.** A pull of 450 is better in 9 seasons of 18, by nothing on average; carrying everything over is
+  better in 6. The pull and the carry-over sit on a flat top.
+- **The pull on the home edge** is worth 0.02 points and is better in 17 seasons of 18. It is there for the first week, when a
+  freely fitted home edge is two to three times too large. A pull four times as heavy is better in 13 seasons of 18, by 0.001
+  points: consistent, and far too small to act on.
 
-Rerun the test before changing a constant (about a quarter of an hour; `--seasons 2025 2026` for a quick look), with `--write` so
-that the About tab quotes the new result.
+Rerun the test before changing a constant (`--seasons 2025 2026` for a quick look), with `--write` so that the About tab quotes
+the new result.
 
 ## The checks
 
@@ -191,9 +210,9 @@ The scheduled build publishes only if all four pass, and `check.yml` runs the sa
 
 | Check | What it fails on |
 |---|---|
-| `check_build.py` | The data marker left in the page; a script that does not parse; a team with no file; a record that its games do not add up to; a result one team has and its opponent does not; a shot off the court; ratings that are not centered; shot lists and box scores more than 3% apart; players' points and final scores more than 1% apart. |
+| `check_build.py` | The data marker left in the page; a script that does not parse; a team with no file; a record that its games do not add up to; a result one team has and its opponent does not; a shot off the court; ratings that are not centered; shot lists and box scores more than 3% apart; players' points and final scores apart; a season whose teams play their conference games against teams of other conferences. |
 | `check_ratings.py` | The page's arithmetic (`MODEL.predict`) and `ratings.py` disagreeing on any of 60 matchups a season; settings in the files that are not the ones `ratings.py` has now; a square of the shot grid that falls in no zone; schedule strength that cannot be worked out again from the team files. |
-| `smoke_test.js` | A script error, a rejected promise, text that reads NaN or undefined, or a link with an empty id, anywhere in a walk through every tab, season, sort and menu, ten team pages, their players' charts, the search box, the keyboard and the address bar. |
+| `smoke_test.js` | A script error, a rejected promise, text that reads NaN or undefined, or a link with an empty id, anywhere in a walk through every tab, every season, sort and menu, team pages in each season (with and without shot charts), players' charts, the search box, the keyboard, Back and the address bar. |
 | `render_test.js` | A drawing command with NaN or Infinity in it (a browser skips those in silence), a chart with nothing drawn, or a blank picture, in six states of the shot chart drawn on a real canvas. |
 
 ## Publishing
@@ -230,6 +249,9 @@ Compared with the NBA dashboard:
 - **Projections**: the conference races and the tournament field. The ratings already give a projected record on each team's page.
 - **Awards.** The NBA ladders are fitted to NBA voting and do not carry over.
 - **The page's colors following the reader's team**, and a masthead picture.
+- **Seasons before 2013-14.** The box scores go back to 2005-06 and the ratings can be fitted from 2007-08, but ESPN's conferences
+  for those seasons are not the seasons' own (above). They could be shown with the affected teams' conferences marked as not
+  recorded.
 - **A copy of the source files** in a release of this repository, as the NBA dashboard keeps, in case the source withdraws them.
 - **An injury report.** ESPN publishes none for college teams.
 
