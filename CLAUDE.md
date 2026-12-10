@@ -8,7 +8,7 @@ sportsdataverse mirror) and published to GitHub Pages from `docs/` once Pages is
 - `source_espn.py` is the only module that knows ESPN's file names and column names. `load_season` returns one season as plain
   tables (`Season`: games, teams, confs, team_box, player_box, shots; the column lists at the top of the file are the contract).
   A second source, for a division ESPN does not cover, is a second module with the same function.
-- `ratings.py` fits the schedule-adjusted ratings (`fit`) and predicts a game (`predict`). Its five constants are set by hand from
+- `ratings.py` fits the schedule-adjusted ratings (`fit`) and predicts a game (`predict`). Its constants are set by hand from
   what `rating_test.py` prints.
 - `ncaa_build.py` writes `docs/index.html` (the page, with the league table of the season in progress inside it) and, for every
   season shown, `docs/data/<year>/league.json` and one `docs/data/<year>/team-<id>.json` per Division I team (schedule, players,
@@ -29,11 +29,15 @@ sportsdataverse mirror) and published to GitHub Pages from `docs/` once Pages is
     python check_ratings.py docs/index.html     # the page's MODEL block vs ratings.py on 60 matchups a season (needs node)
     node smoke_test.js docs/index.html          # drives every tab in jsdom; fails on an error or a link whose id is empty
     node render_test.js docs/index.html         # draws the shot chart on a real canvas; fails on NaN in a drawing command
-The first build in a fresh checkout downloads 150 to 200 MB (a few minutes). After that a build takes about ten seconds plus the
-download of the season in progress; `--no-refresh` skips that download and uses the copy in `raw/`.
+The build shows every season from 2013-14. The first one in a fresh checkout downloads about 200 MB (a few minutes); after that
+it takes about a minute plus the download of the season in progress, which `--no-refresh` skips. For work on the page, add
+`--seasons 2`: the two newest seasons in ten seconds, and all four checks run on that (its ratings differ a little from the full
+build's: each season starts from the one before, and the chain is shorter). Use the full build when `source_espn.py`,
+`ratings.py` or `ncaa_build.py` changes.
 `node page_shots.js docs/index.html --views team,"#shots?t=130&p=opp"` saves screenshots and prints the errors the page threw; its
 options (phone width, dark mode, the reader's team, ESPN refused, a close-up) are at the top of the file. It needs Playwright,
-which a cloud session has. `python rating_test.py` tests the ratings on games they have not seen and prints a table.
+which a cloud session has. `python rating_test.py` tests the ratings on games they have not seen, over every finished season from 2009-10 (a few minutes),
+and prints a table and, for each alternative setting, the number of seasons in which it did better.
 
 ## Rules
 1. `ncaa_build.py`, `template.html` and `check_build.py` change together. A template newer than the build leaves the data marker
@@ -42,32 +46,47 @@ which a cloud session has. `python rating_test.py` tests the ratings on games th
    zone totals, the Division I averages, a coming game's margin and chance). Python mirrors only `MODEL.predict`
    (`ratings.predict`), and `check_ratings.py` compares the two. Do not compute a displayed figure in the build as well.
 3. The rating constants (`LAMBDA`, `LAMBDA_HOME`, `LAMBDA_PACE`, `CARRY`, `SIGMA` in `ratings.py`) change only on evidence from
-   `rating_test.py`, at most once a season, and with `--write` so that the About tab quotes the new result.
+   `rating_test.py`, at most once a season, and with `--write` so that the About tab quotes the new result. The evidence is a
+   count of seasons and a size, not an average alone: the settings in use were better than the first version's in 17 seasons of
+   17 by 0.17 points, and their neighbours are better in about half, which is the sign that there is nothing left to gain.
 4. The first weeks of a season are where the ratings break: few games, and the good teams at home to the weak ones. Every Division I
    team is rated from the first day (one that has not played yet at its starting point), and the home edge is pulled toward last
-   season's; fitted freely it comes out near 9 where 2.3 is right. `check_build.py` fails on a home edge outside 0 to 6. If that
+   season's; fitted freely it comes out near 6 where 2.2 is right. `check_build.py` fails on a home edge outside 0 to 6. If that
    trips, the pull is gone; do not widen the range.
-5. Nothing about the league is typed in. A team's division is read from the data (a team ESPN files under a conference is
-   Division I), and so are the conferences, their names and their members, season by season. Do not add a list of teams.
-6. A team is its ESPN id, a number. Names and abbreviations change and are not unique once other divisions are in. An id of zero or
+5. Nothing about the league is typed in. A team's division is read from the data (a team ESPN files under a conference, with at
+   least four games on its schedule that season, is Division I), and so are the conferences, their names and their members,
+   season by season. Do not add a list of teams.
+6. The source's labels are not always the season's own, and nothing but a count shows it. Before 2013-14 ESPN files many teams
+   under a conference they joined later; it types conference-tournament games as tournament games only from 2023-24, and its
+   event names also hold venues and television titles; it records no neutral floors before 2007-08 and unsound ones that season;
+   a few games are missing altogether. `first` and `rated_from` in `source_espn.py` are set
+   by what was measured, and `check_build.py` fails on a season whose teams play their conference games against teams of other
+   conferences. Before showing an older season or a new competition, measure these first; a build that passes says only that the
+   files agree with each other, not that they agree with what happened.
+7. A team is its ESPN id, a number. Names and abbreviations change and are not unique once other divisions are in. An id of zero or
    below is ESPN's for a side of a bracket not yet decided: the build names it "To be decided" and it is never a link.
-7. A game against a team from another division counts in the record and nowhere in the ratings, the four factors or the schedule
+8. A game against a team from another division counts in the record and nowhere in the ratings, the four factors or the schedule
    strength.
-8. In a postseason game ESPN's "rank" is the tournament seed, not the poll rank. The build keeps the two apart (`k` and `sd` in a
+9. In a postseason game ESPN's "rank" is the tournament seed, not the poll rank. The build keeps the two apart (`k` and `sd` in a
    team file's games).
-9. A shot's location is the scorer's, in whole feet: `x` across the court (0 to 50), `y` from the hoop toward midcourt (negative
+10. A shot's location is the scorer's, in whole feet: `x` across the court (0 to 50), `y` from the hoop toward midcourt (negative
    behind it; add 5.25 for feet from the baseline). Whether it is a three is the scorer's call, never worked out from the location.
-10. The page stays small. `index.html` holds the league table of the season in progress and nothing per team or per player; those
+11. The page stays small. `index.html` holds the league table of the season in progress and nothing per team or per player; those
    go in the team files. With 365 teams, anything embedded per team is multiplied by 365.
-11. `data-team` and `data-pid` make an element a link: page-wide click and key handlers act on them (`data-pid` also needs
+12. `data-team` and `data-pid` make an element a link: page-wide click and key handlers act on them (`data-pid` also needs
     `data-of`, the player's team). Do not put either on a container or a picture; a logo carries `data-tm` for its own bookkeeping.
-12. The shot coverage is a tripwire: `check_build.py` fails if the makes in the shot lists and in the box scores differ by more
+13. The shot coverage is a tripwire: `check_build.py` fails if the makes in the shot lists and in the box scores differ by more
     than 3% over a season. If it trips, the play-by-play and the box scores have come apart; do not loosen the check.
-13. The address is the state. A change of tab, team or player sets `S.step` so that the address gets a new step in the browser's
+14. A season has shot charts or it has none (`shots` in its `league.json`, `has` in the page's data). The build reads the
+    play-by-play only from `shots_since` on, and a season whose shots are not nearly all located gets no shots at all in its files.
+    A view that needs shots has to say why it is empty in a season without them; `smoke_test.js` opens such seasons.
+15. A game with no box score (`x` in a team file's games) counts in the record and is in no rating, factor or player figure. Older
+    seasons have them; `check_ratings.py` reproduces the schedule strength exactly only because they are marked.
+16. The address is the state. A change of tab, team or player sets `S.step` so that the address gets a new step in the browser's
     history (Back returns there); a sort, a filter or a season rewrites the step in place. A new control has to choose one.
-14. A place is shared by teams level on the figure (1, 2, 2, 4), everywhere a place is printed. `indexLeague` and `colRank` both do
+17. A place is shared by teams level on the figure (1, 2, 2, 4), everywhere a place is printed. `indexLeague` and `colRank` both do
     it; do not number rows by their position in a sorted list.
-15. `raw/` outlives a run (the workflow caches it). A finished season's file is downloaded once more if its copy dates from before
+18. `raw/` outlives a run (the workflow caches it). A finished season's file is downloaded once more if its copy dates from before
     July of the year the season ended (`source_espn.fetch`, `settle`); keep that when changing how files are fetched.
 
 ## Style

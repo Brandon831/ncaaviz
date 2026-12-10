@@ -54,13 +54,13 @@ def main():
         net = {t['id']: t['off'] + t['def'] for t in T}; off = 0; worst = (0, '')
         for t in T:
             with open(os.path.join(data, str(y), f'team-{t["id"]}.json'), encoding='utf-8') as f: g = json.load(f)['games']
-            opp = [net[x['o']] for x in g if 'r' in x and x['o'] in net]
+            opp = [net[x['o']] for x in g if 'r' in x and x['o'] in net and not x.get('x')]      # x marks a game with no box score, which the ratings do not have
             if not opp: continue
             diff = abs(sum(opp) / len(opp) - t['sos'])
             if diff > worst[0]: worst = (diff, t['short'])
-            if diff > 1.0: off += 1      # a played game with no box score is in the file and not in the ratings, so small gaps are expected
-        if off > 0.02 * n: problems.append(f'{lab}: schedule strength cannot be reproduced from the team files for {off} teams (worst: {worst[1]}, off by {worst[0]:.2f})')
-        print(f'{lab}: {len(pairs) + 1} matchups agree to 1e-6; shots by zone {res["z"]}; schedule strength reproduced (largest gap {worst[0]:.2f}, {worst[1]})' if not problems else f'{lab}: checked')
+            if diff > 0.02: off += 1
+        if off: problems.append(f'{lab}: schedule strength cannot be reproduced from the team files for {off} teams (worst: {worst[1]}, off by {worst[0]:.2f})')
+        print(f'{lab}: {len(pairs) + 1} matchups agree to 1e-6; ' + (f'shots by zone {res["z"]}; ' if L.get('shots') else '') + f'schedule strength reproduced (largest gap {worst[0]:.3f})' if not problems else f'{lab}: checked')
     if problems:
         print('PROBLEMS:'); [print(' -', p) for p in problems[:30]]; sys.exit(1)
     print(f'OK: the page’s arithmetic and ratings.py agree on {checked} matchups')

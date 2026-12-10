@@ -1,55 +1,73 @@
 {
- "run": "2026-12-09",
+ "run": "2026-12-10",
  "seasons": [
+  2010,
+  2011,
+  2012,
+  2013,
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
   2024,
   2025,
   2026
  ],
- "games": 15836,
- "lambda": 150.0,
- "carry": 0.5,
+ "games": 92284,
+ "lambda": 300.0,
+ "carry": 0.8,
  "homePull": 150000.0,
  "ratings": {
-  "miss": 9.25,
-  "right": 70.5,
-  "spread": 11.7
+  "miss": 8.95,
+  "right": 72.5,
+  "spread": 11.4
  },
  "noSchedule": {
-  "miss": 11.96,
+  "miss": 11.95,
   "right": 68.4,
-  "spread": 13.4
+  "spread": 15.5
  },
  "homeOnly": {
-  "miss": 11.74,
-  "right": 62.6,
-  "spread": 14.0
+  "miss": 11.6,
+  "right": 61.7,
+  "spread": 14.8
  },
  "best": {
-  "name": "lambda 300, carry 0.7",
-  "miss": 9.18,
-  "right": 70.5,
-  "spread": 11.6
+  "name": "in use, home pull 600000",
+  "miss": 8.95,
+  "right": 72.5,
+  "spread": 11.4
  },
  "byDate": {
+  "Nov 1": {
+   "miss": 10.35,
+   "right": 80.7
+  },
   "Nov 15": {
-   "miss": 10.13,
-   "right": 72.4
+   "miss": 9.59,
+   "right": 73.8
   },
   "Dec 1": {
-   "miss": 9.48,
-   "right": 74.5
+   "miss": 9.09,
+   "right": 76.2
   },
   "Jan 1": {
-   "miss": 9.13,
-   "right": 68.1
+   "miss": 8.78,
+   "right": 69.8
   },
   "Feb 1": {
-   "miss": 8.93,
-   "right": 69.4
+   "miss": 8.57,
+   "right": 70.7
   },
   "Mar 1": {
-   "miss": 8.88,
-   "right": 70.1
+   "miss": 8.55,
+   "right": 71.1
   }
  }
 }

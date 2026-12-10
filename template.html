@@ -132,6 +132,7 @@ td.opc{width:1%}
 .tile i{display:block;font-style:normal;font-size:13px;font-weight:600;margin-top:2px}
 .tile i.first{color:var(--gold-ink);background:var(--gold);display:inline-block;padding:0 6px;border-radius:3px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px;align-items:stretch}
+.two.one{grid-template-columns:minmax(0,1fr)}
 .stage{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:0 16px;align-items:start}
 #sh-zones th,#sh-zones td,#tm-profile th,#tm-profile td{padding-left:7px;padding-right:7px}
 @media (max-width:900px){.two,.stage{grid-template-columns:minmax(0,1fr)}}
@@ -197,26 +198,27 @@ ul.about{padding-left:20px;max-width:80ch}ul.about li{margin:7px 0}
       <div class="band" id="tm-band"><div class="band-t"><h2 id="tm-name">&nbsp;</h2><p id="tm-meta">&nbsp;</p></div></div>
       <div class="tiles" id="tm-tiles"></div>
     </div>
-    <div class="two">
+    <div class="two" id="tm-two">
       <div class="card pad"><h3>Four factors</h3><div class="tscroll" id="tm-factors"></div><p class="smn">Games between two Division I teams. Shooting is effective field-goal percentage (a three counts as one and a half makes); turnovers are per 100 possessions; offensive rebounding is the share of a team&rsquo;s own misses it rebounds; the free-throw rate is attempts per 100 field-goal attempts. Red is better than the Division I average, blue worse.</p></div>
-      <div class="card pad"><h3>Shot profile</h3><div class="tscroll" id="tm-profile"><p class="load">Loading the shots&hellip;</p></div><p class="smn">Where this team&rsquo;s shots come from and how they fall, beside every Division I team&rsquo;s, and how opponents shoot from the same places against it. Red is better than the Division I percentage, blue worse.</p></div>
+      <div class="card pad" id="tm-profile-card"><h3>Shot profile</h3><div class="tscroll" id="tm-profile"><p class="load">Loading the shots&hellip;</p></div><p class="smn">Where this team&rsquo;s shots come from and how they fall, beside every Division I team&rsquo;s, and how opponents shoot from the same places against it. Red is better than the Division I percentage, blue worse.</p></div>
     </div>
-    <div class="card pad"><h3>Players</h3><div class="tscroll" id="tm-players"><p class="load">Loading the players&hellip;</p></div><p class="smn">Per game, all games played. A name opens that player&rsquo;s shot chart.</p></div>
+    <div class="card pad"><h3>Players</h3><div class="tscroll" id="tm-players"><p class="load">Loading the players&hellip;</p></div><p class="smn" id="tm-players-note"></p></div>
     <div class="card pad"><h3>Schedule and results</h3><div class="tscroll" id="tm-sched"><p class="load">Loading the schedule&hellip;</p></div><p class="smn" id="tm-sched-note"></p></div>
   </section>
 
   <section id="view-shots" role="tabpanel" aria-labelledby="tab-shots" hidden>
     <div class="controls">
       <div class="field wide"><label for="sh-team">Team</label><select id="sh-team" data-team-menu></select></div>
-      <div class="field wide"><label for="sh-who">Shots by</label><select id="sh-who"></select></div>
+      <div class="field wide" id="sh-who-field"><label for="sh-who">Shots by</label><select id="sh-who"></select></div>
       <div class="field"><label for="sh-season">Season</label><select id="sh-season" data-season-menu></select></div>
-      <fieldset class="seg"><legend>Show</legend><div class="segbtns">
+      <fieldset class="seg" id="sh-view-field"><legend>Show</legend><div class="segbtns">
         <label><input type="radio" name="sh-view" value="zones" checked><span>Zones</span></label>
         <label><input type="radio" name="sh-view" value="shots"><span>Every shot</span></label>
       </div></fieldset>
     </div>
     <div id="sh-swap" class="notice" hidden></div>
-    <div class="stage">
+    <div id="sh-none" class="notice" hidden></div>
+    <div class="stage" id="sh-stage">
       <div class="card">
         <div class="band" id="sh-band"><div class="band-t"><h2 id="sh-name">&nbsp;</h2><p id="sh-meta">&nbsp;</p></div></div>
         <div class="courtwrap" id="court-wrap"><canvas id="court" width="600" height="440" role="img" aria-label="Shot chart"></canvas><div class="legend" id="sh-legend"></div></div>
@@ -434,7 +436,8 @@ function fillTeamMenus(L){
 /* ---------- Ratings ---------- */
 function renderRatings(){
   var L = league(); if (!L) return;
-  el('rt-lede').textContent = 'Every Division I team in ' + L.label + ', rated on its points per 100 possessions with the schedule allowed for. Data through ' + fmtDayY(L.asof) + ' (' + num(L.games) + ' games).';
+  el('rt-lede').textContent = 'Every Division I team in ' + L.label + ', rated on its points per 100 possessions with the schedule allowed for. Data through ' + fmtDayY(L.asof) + ' (' + num(L.games) + ' games).' +
+    (L.boxed < 0.98 ? ' ESPN has a box score for ' + Math.round(100 * L.boxed) + '% of that season’s games between Division I teams; the ratings and the four factors rest on those.' : '');
   var cs = el('rt-conf');
   if (cs.getAttribute('data-for') !== String(L.season)){
     cs.innerHTML = '<option value="">All of Division I (' + L.teams.length + ' teams)</option>' + Object.keys(L.confs).sort(function(a, b){ return byName(L.confs[a].name, L.confs[b].name); }).map(function(k){
@@ -484,6 +487,7 @@ function renderTeam(){
   el('tm-name').textContent = me.name;
   el('tm-meta').innerHTML = [confOf(L, me).name, L.label, me.w + '-' + me.l + (me.cw + me.cl ? ' (' + me.cw + '-' + me.cl + ' in conference)' : ''), me.ap ? 'AP No. ' + me.ap : ''].filter(Boolean).map(function(x){ return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ');
   swapNote(L, el('tm-swap'));
+  el('tm-shots').hidden = !L.shots; el('tm-profile-card').hidden = !L.shots; el('tm-two').classList.toggle('one', !L.shots);
   var fb = el('tm-fav'), mine = me.id === FAV; fb.textContent = mine ? '★ My team' : '☆ Make this my team'; fb.classList.toggle('on', mine); fb.setAttribute('aria-pressed', mine ? 'true' : 'false');
   function tile(k, label){ var v = COLS[k].v(me, L), r = colRank(L, k)[me.id]; return '<div class="tile"><b>' + COLS[k].f(v) + '</b><span>' + esc(label) + '</span><i' + (r === 1 ? ' class="first"' : '') + '>' + (r ? ord(r) + ' of ' + colStat(L, k).n : '') + '</i></div>'; }
   el('tm-tiles').innerHTML = tile('net', 'Net rating') + tile('off', 'Offense, per 100') + tile('def', 'Defense, per 100') + tile('pace', 'Pace, per 40 min') + tile('sos', 'Schedule strength') +
@@ -496,24 +500,25 @@ function renderTeam(){
   el('tm-sched').innerHTML = '<p class="load">Loading the schedule…</p>'; el('tm-players').innerHTML = '<p class="load">Loading the players…</p>'; el('tm-profile').innerHTML = '<p class="load">Loading the shots…</p>'; el('tm-sched-note').textContent = '';
   loadTeam(S.season, me.id).then(function(T){
     if (tick !== S.tick) return;
-    var left = 0, pw = 0, other = 0;
+    var left = 0, pw = 0, other = 0, nobox = 0;
     var body = T.games.map(function(g){
       var o = L.byId[g.o], open = g.o <= 0;   /* a side of a bracket not yet decided */
       var name = o ? teamLink({id:o.id, short:o.short, color:o.color, ap:g.k || 0}, 20) : '<span class="tm">' + UI.bar(null) + '<span>' + esc((T.opps[String(g.o)] || {}).short || 'Team ' + g.o) + '</span></span>';
       var res, p;
-      if (g.r) res = '<span class="nb"><span class="' + (g.r[0] > g.r[1] ? 'w' : 'lo') + '">' + (g.r[0] > g.r[1] ? 'W' : 'L') + '</span> ' + g.r[0] + '-' + g.r[1] + (g.ot ? ' (' + (g.ot > 1 ? g.ot : '') + 'OT)' : '') + '</span>';
+      if (g.r) res = '<span class="nb"><span class="' + (g.r[0] > g.r[1] ? 'w' : 'lo') + '">' + (g.r[0] > g.r[1] ? 'W' : 'L') + '</span> ' + g.r[0] + '-' + g.r[1] + '</span>' + (g.ot ? ' <span class="nb">(' + (g.ot > 1 ? g.ot : '') + 'OT)</span>' : '');
       else if (o){ p = MODEL.predict(L.model, me, o, g.s); left++; pw += p.win; res = '<span class="dim" title="This team’s chance to win, and the margin the ratings expect (plus as the favorite)"><span class="nb">' + chance(p.win) + '</span> <span class="nb">· ' + signed1(p.margin) + '</span></span>'; }
       else { other++; res = '<span class="dim">' + (open ? '–' : 'Not rated') + '</span>'; }
-      var tags = (g.c ? '<span class="tag">Conf.</span>' : '') + (g.s === 'N' ? '<span class="tag">Neutral</span>' : '') + (g.sd ? '<span class="tag">' + g.sd + ' seed</span>' : '');
+      if (g.x) nobox++;
+      var tags = (g.c ? '<span class="tag">Conf.</span>' : '') + (g.s === 'N' ? '<span class="tag">Neutral</span>' : '') + (g.sd ? '<span class="tag">' + g.sd + ' seed</span>' : '') + (g.x ? '<span class="tag">No box score</span>' : '');
       /* a desk has room for the tags beside the name and the event in a column of its own; a phone puts both on a line under the name */
       return '<tr><td class="l dim">' + fmtDay(g.d) + '</td><td class="l opc"><div class="opp"><span class="dim">' + (g.s === 'A' ? 'at' : 'vs') + '</span>' + name + (o ? '<span class="dim" title="Place by net rating">' + ord(o.rank) + '</span>' : '') + (tags ? '<span class="dk">' + tags + '</span>' : '') + '</div>' +
         (tags || g.n ? '<div class="sub ph">' + tags + esc(g.n || '') + '</div>' : '') + '</td><td class="l res">' + res + '</td><td class="l dim wrap dk">' + esc(g.n || '') + '</td></tr>';
     }).join('');
     el('tm-sched').innerHTML = '<table><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Result</th><th class="l dk">Event</th></tr></thead><tbody>' + (body || '<tr><td class="l" colspan="4">No games.</td></tr>') + '</tbody></table>';
-    el('tm-sched-note').textContent = 'The small number after an opponent is its place by net rating.' + (left ? ' A game still to come shows this team’s chance to win and the margin the ratings expect, plus as the favorite and minus as the underdog; those chances, added to the wins so far, are the projected record.' : '') + (other ? ' A game against a team from another division, or one not yet decided, has no rating and is left out of it.' : '');
+    el('tm-sched-note').textContent = 'The small number after an opponent is its place by net rating.' + (left ? ' A game still to come shows this team’s chance to win and the margin the ratings expect, plus as the favorite and minus as the underdog; those chances, added to the wins so far, are the projected record.' : '') + (other ? ' A game against a team from another division, or one not yet decided, has no rating and is left out of it.' : '') + (nobox ? ' A game marked “No box score” counts in the record; ESPN has no box score for it, so it is not in the ratings, the four factors or the players’ figures.' : '');
     var pj = el('tm-proj'), wins = Math.round(me.w + pw);
     if (pj && left) pj.innerHTML = '<b>' + wins + '-' + (me.w + me.l + left - wins) + '</b><span>Projected record</span><i>' + left + ' rated game' + (left === 1 ? '' : 's') + ' to play' + (other ? ', ' + other + ' not rated' : '') + '</i>';
-    renderPlayers(T, me); renderProfile(L, T);
+    renderPlayers(T, me); if (L.shots) renderProfile(L, T);
   }).catch(function(e){ if (tick === S.tick){ loadFailed(el('tm-sched'), e); el('tm-players').innerHTML = ''; el('tm-profile').innerHTML = ''; } });
 }
 /* the team's shots by zone beside Division I's, and its opponents' percentage from each: here red is the better side for this team */
@@ -538,7 +543,8 @@ var PCOLS = [
   ['ts', 'TS%', 'True shooting: points per two shooting possessions (field-goal attempts plus 0.44 of free throws)', function(p){ var d = 2 * (p.fga + 0.44 * p.fta); return d ? 100 * p.pts / d : NaN; }, 1]
 ];
 function renderPlayers(T, me){
-  var col = PCOLS.filter(function(c){ return c[0] === S.psort; })[0], ps = T.players.filter(function(p){ return p.gp > 0; });
+  var col = PCOLS.filter(function(c){ return c[0] === S.psort; })[0], ps = T.players.filter(function(p){ return p.gp > 0; }), L = league(), charts = !!(L && L.shots);
+  el('tm-players-note').textContent = 'Per game, all games played' + (L && L.pboxed < 0.98 ? ' that ESPN has a box score for (' + Math.round(100 * L.pboxed) + '% of that season’s)' : '') + '.' + (charts ? ' A name opens that player’s shot chart.' : '');
   ps.sort(function(a, b){
     if (S.psort === 'name' || !col) return S.pdir * byName(a.name, b.name);
     var x = col[3](a), y = col[3](b); return S.pdir * ((isFinite(y) ? y : -1) - (isFinite(x) ? x : -1)) || b.min - a.min;
@@ -548,7 +554,7 @@ function renderPlayers(T, me){
     var on = S.psort === c[0]; return '<th' + (on ? ' aria-sort="' + (S.pdir > 0 ? 'descending' : 'ascending') + '"' : '') + '><button type="button" class="sortbtn' + (on ? ' on' : '') + '" data-pk="' + c[0] + '" title="' + esc(c[2]) + '">' + c[1] + (on ? arrow(S.pdir > 0) : '') + '</button></th>';
   }).join('');
   var body = ps.map(function(p){
-    return '<tr><td class="l"><span data-pid="' + p.id + '" data-of="' + me.id + '" role="link" tabindex="0"><b>' + esc(p.name) + '</b></span> <span class="dim">' + esc([p.no ? '#' + p.no : '', p.pos].filter(Boolean).join(' ')) + '</span></td>' +
+    return '<tr><td class="l">' + (charts ? '<span data-pid="' + p.id + '" data-of="' + me.id + '" role="link" tabindex="0"><b>' + esc(p.name) + '</b></span>' : '<b>' + esc(p.name) + '</b>') + ' <span class="dim">' + esc([p.no ? '#' + p.no : '', p.pos].filter(Boolean).join(' ')) + '</span></td>' +
       PCOLS.map(function(c){ var v = c[3](p); return '<td>' + (isFinite(v) ? (c[4] ? v.toFixed(1) : v) : '–') + '</td>'; }).join('') + '</tr>';
   }).join('');
   el('tm-players').innerHTML = '<table id="tm-ptable"><thead><tr>' + head + '</tr></thead><tbody>' + (body || '<tr><td class="l" colspan="' + (PCOLS.length + 1) + '">No box scores yet.</td></tr>') + '</tbody></table>';
@@ -592,6 +598,12 @@ function renderShots(){
   var L = league(); if (!L) return;
   var me = theTeam(L), tick = ++S.tick; fillTeamMenus(L);
   each('input[name=sh-view]', function(r){ r.checked = r.value === S.view; });
+  el('sh-stage').hidden = !L.shots; el('sh-none').hidden = !!L.shots; el('sh-who-field').hidden = !L.shots; el('sh-view-field').hidden = !L.shots;
+  if (!L.shots){   /* the source does not say where shots were taken that season: say so, and from when it does */
+    var firstWith = META.seasons.filter(function(y){ return META.has[String(y)] && META.has[String(y)].shots; })[0];
+    el('sh-none').textContent = 'ESPN’s play-by-play places too few shots in ' + L.label + ' to chart them, so there is no shot chart for ' + me.short + ' that season.' + (firstWith ? ' It places every shot from ' + META.labels[String(firstWith)] + '.' : '');
+    swapNote(L, el('sh-swap')); S.last = null; return;
+  }
   el('sh-zones').innerHTML = '<p class="load">Loading the shots…</p>';
   loadTeam(S.season, me.id).then(function(T){
     if (tick !== S.tick) return;
@@ -702,7 +714,7 @@ function renderAbout(){
     '<p>Data through ' + fmtDayY(L.asof) + '. The page was built on ' + fmtDayY(META.built.slice(0, 10)) + '.</p>' +
     '<h2>The ratings</h2><p>With ' + L.teams.length + ' teams and schedules that barely overlap, points scored and allowed say as much about who a team played as about the team. So every team has an offense and a defense rating, in points per 100 possessions against an average Division I team, fitted to every game between two Division I teams at once, with an allowance for playing at home (worth ' + (2 * m.home * m.pace / 100).toFixed(1) + ' points a game in ' + L.label + '). The net rating is the two together.</p>' +
     '<ul class="about"><li>A possession is counted from the box score: field-goal attempts, less offensive rebounds, plus turnovers, plus 0.475 of free-throw attempts. Each game uses the average of the two teams’ counts.</li>' +
-    '<li>Every offense and defense rating is pulled toward a starting point with the weight of ' + Math.round(m.lambda) + ' possessions, about two games, so that a team that has played three games is not rated on three games alone.</li>' +
+    '<li>Every offense and defense rating is pulled toward a starting point with the weight of ' + Math.round(m.lambda) + ' possessions, about ' + Math.round(m.lambda / m.pace) + ' games, so that a team that has played three games is not rated on three games alone.</li>' +
     '<li>The starting point is ' + Math.round(m.carry * 100) + '% of the team’s rating the season before. A team with no season before starts at average, and a team that has not played yet is rated at its starting point.</li>' +
     '<li>The home edge is pulled toward last season’s. In November the good teams are at home to the weak ones, and a home edge fitted freely takes the credit for it.</li>' +
     '<li>Pace is pulled toward the average pace with the weight of ' + m.paceGames + ' games, and carries nothing over from the season before.</li>' +
@@ -710,7 +722,7 @@ function renderAbout(){
     '<li>An upcoming game’s margin is the difference in net ratings, at the two teams’ pace, plus the home edge; the chance to win treats final margins as spread about that by ' + m.sigma + ' points.</li></ul>';
   if (t){
     var dates = Object.keys(t.byDate);
-    html += '<h3>How well they predict</h3><p>Tested on games the fit had not seen: for each of ' + t.seasons.length + ' seasons (' + t.seasons.map(function(y){ return (y - 1) + '-' + String(y).slice(2); }).join(', ') + ') the ratings were fitted on the games before each of ' + dates.length + ' dates (' + dates.join(', ') + ') and asked about every game from that date to the next, ' + num(t.games) + ' games in all.</p>' +
+    html += '<h3>How well they predict</h3><p>Tested on games the fit had not seen: for each of ' + t.seasons.length + ' seasons (' + (t.seasons.length > 4 ? (t.seasons[0] - 1) + '-' + String(t.seasons[0]).slice(2) + ' to ' + (t.seasons[t.seasons.length - 1] - 1) + '-' + String(t.seasons[t.seasons.length - 1]).slice(2) : t.seasons.map(function(y){ return (y - 1) + '-' + String(y).slice(2); }).join(', ')) + ') the ratings were fitted on the games before each of ' + dates.length + ' dates (' + dates.join(', ') + ') and asked about every game from that date to the next, ' + num(t.games) + ' games in all.</p>' +
       '<div class="tscroll"><table><thead><tr><th class="l">Method</th><th class="wrap">Average miss, points</th><th class="wrap">Winner picked</th></tr></thead><tbody>' +
       '<tr><td class="l wrap"><b>These ratings</b></td><td><b>' + t.ratings.miss.toFixed(2) + '</b></td><td><b>' + t.ratings.right.toFixed(1) + '%</b></td></tr>' +
       '<tr><td class="l wrap">Points per 100 possessions, schedule ignored</td><td>' + t.noSchedule.miss.toFixed(2) + '</td><td>' + t.noSchedule.right.toFixed(1) + '%</td></tr>' +
@@ -718,11 +730,14 @@ function renderAbout(){
       '<p class="smn">Run on ' + fmtDayY(t.run) + '. The test is rating_test.py in the repository; it is rerun before the settings change.</p>';
   }
   html += '<h2>Things to keep in mind</h2><ul class="about">' +
-    '<li>ESPN covers every game that involves a Division I team. A school from another division appears only as an opponent, a few times a season, so there is no Division II or III here yet.</li>' +
+    '<li>ESPN covers every game that involves a Division I team. A school from another division appears only as an opponent, a few times a season, so there is no Division II or III here yet. A few games are missing from ESPN’s files altogether, so a record can be a game short of the real one.</li>' +
     '<li>Shot locations are the scorer’s, to the nearest foot, and many layups and dunks are placed on the same few spots beside the hoop. The zones are wide for that reason.</li>' +
-    '<li>The season before the first one shown is used only as the starting point of the ratings.</li>' +
+    '<li>Seasons go back to ' + META.labels[String(META.seasons[0])] + ', the first in which ESPN’s files give each team the conference it was in that season. It has box scores for earlier seasons, but it files many teams of five smaller conferences under a conference they joined years later, so those seasons are left out. Conferences are named as ESPN names them today. The season before the first one shown is used only as the starting point of the ratings.</li>' +
+    '<li>Shot charts begin in ' + (function(){ var y = META.seasons.filter(function(k){ return META.has[String(k)].shots; })[0]; return y ? META.labels[String(y)] : 'no season yet'; })() + ', the first season in which ESPN places every shot. Before that it placed a small sample of them, which would mislead more than it showed, so earlier seasons have ratings, team pages and players, and no shot charts.</li>' +
     '<li>The team logos and the player photos are ESPN’s. They are the only pictures the page does not carry itself: your browser fetches them from ESPN’s image server. If they do not come, a team gets a bar in its color and a band stands without its photo.</li>' +
     '<li>Not here yet, compared with the NBA dashboard: a Today tab, league leaders, on/off and lineup figures, projections of the conference races and the tournament field, and the page’s colors following your team.</li></ul>';
+  html += '<h2>What each season has</h2><div class="tscroll"><table><thead><tr><th class="l">Season</th><th>Games</th><th title="Games between two Division I teams with a box score: the ones the ratings use">Box scores</th><th title="Games with a line for every player">Players’ lines</th><th class="l">Shot charts</th></tr></thead><tbody>' +
+    META.seasons.slice().reverse().map(function(y){ var h = META.has[String(y)]; return '<tr><td class="l">' + esc(META.labels[String(y)]) + '</td><td>' + num(h.games) + '</td><td>' + Math.round(100 * h.boxed) + '%</td><td>' + Math.round(100 * h.pboxed) + '%</td><td class="l">' + (h.shots ? 'yes' : '<span class="dim">no</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   if (META.notes && META.notes.length) html += '<h2>Notes from the last build</h2><ul class="about">' + META.notes.map(function(n){ return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
   el('about-body').innerHTML = html;
 }

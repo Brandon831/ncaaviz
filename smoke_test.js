@@ -38,7 +38,9 @@ function scan(where) {
   });
 }
 const rows = sel => $$(sel + ' tbody tr').length;
-const teamReady = () => rows('#tm-sched table') > 0 && $('#tm-ptable') && rows('#tm-profile table') === 5;
+// a season without shot locations has no shot profile on the Team tab and no chart on Shot Charts
+const noShots = () => { const L = w.NCAA_APP.store.league[w.NCAA_APP.state.season]; return !!L && !L.shots; };
+const teamReady = () => rows('#tm-sched table') > 0 && $('#tm-ptable') && (noShots() || rows('#tm-profile table') === 5);
 const shotsReady = () => rows('#sh-zones table') === 6;
 
 (async () => {
@@ -75,13 +77,15 @@ const shotsReady = () => rows('#sh-zones table') === 6;
   const tied = L.teams.filter(t => L.teams.some(u => u !== t && u.net === t.net))[0];
 
   // every season: the table, then a team and its shots
-  let teamsOpened = 0, playersOpened = 0;
+  let teamsOpened = 0, playersOpened = 0, seasonsOpened = 0, without = 0;
   for (const y of META.seasons.slice().reverse()) {
     click($('#tab-ratings')); change($('#rt-season'), String(y));
     await until(() => app.store.league[y] && rows('#rt-table') >= 300, 'the ' + y + ' league table');
     const LY = app.store.league[y]; scan('Ratings ' + y);
-    const byRank = LY.teams.slice().sort((a, b) => a.rank - b.rank), n = byRank.length;
-    for (const t of [byRank[0], byRank[n - 1], byRank[Math.floor(n / 2)], byRank[Math.floor(n / 7)], byRank[Math.floor(5 * n / 7)]]) {
+    const byRank = LY.teams.slice().sort((a, b) => a.rank - b.rank), n = byRank.length, recent = y >= META.seasons[Math.max(0, META.seasons.length - 2)] || y === META.seasons[0];
+    seasonsOpened++;
+    // five teams in the two newest seasons and the oldest, the best and the worst in the others
+    for (const t of recent ? [byRank[0], byRank[n - 1], byRank[Math.floor(n / 2)], byRank[Math.floor(n / 7)], byRank[Math.floor(5 * n / 7)]] : [byRank[0], byRank[n - 1]]) {
       click($('#tab-ratings'));
       const link = $('#rt-table [data-team="' + t.id + '"]'); if (!link) { fail(y + ': no link for ' + t.short); continue; }
       click(link);
@@ -97,7 +101,14 @@ const shotsReady = () => rows('#sh-zones table') === 6;
       for (const k of $$('#tm-players .sortbtn').map(b => b.getAttribute('data-pk'))) { click($('#tm-players .sortbtn[data-pk="' + k + '"]')); sorts++; }
       scan(y + ' ' + t.short + ', players sorted');
       const pl = $('#tm-ptable [data-pid]');
-      if (pl) {
+      if (!LY.shots) {
+        // no shot locations that season: no profile, no chart button, names that are not links, and Shot Charts says why
+        without++;
+        if (pl) fail(y + ' ' + t.short + ': a player’s name is a link in a season with no shot charts');
+        if (!$('#tm-profile-card').hidden || !$('#tm-shots').hidden) fail(y + ' ' + t.short + ': the shot profile or the Shot chart button shows in a season with no shot locations');
+        click($('#tab-shots')); if ($('#sh-none').hidden || !$('#sh-stage').hidden || $('#sh-none').textContent.length < 40) fail(y + ' ' + t.short + ': Shot Charts does not say that the season has no shot locations');
+        scan(y + ' ' + t.short + ', no shot charts');
+      } else if (pl) {
         const pid = pl.getAttribute('data-pid'); click(pl);
         if (shown() !== 'shots') fail(y + ' ' + t.short + ': a player’s name did not open Shot Charts');
         if (await until(() => shotsReady() && String(app.state.who) === pid, 'the shot chart of player ' + pid)) { playersOpened++; scan(y + ' ' + t.short + ', a player’s shots'); }
@@ -157,9 +168,10 @@ const shotsReady = () => rows('#sh-zones table') === 6;
     w.location.hash = hash; await wait(30); if (await until(test, what)) scan(what);
   }
   if (!/How well they predict/.test($('#about-body').textContent)) console.log('note: About says nothing about how the ratings predict (static/ratingtest.json was not there at build time)');
-  console.log('tabs and states read: ' + scans + ' | teams opened: ' + teamsOpened + ' | players opened: ' + playersOpened + ' | sorts: ' + sorts + ' | files fetched: ' + fetched + ' | drawing calls: ' + draws);
+  console.log('seasons: ' + seasonsOpened + ' (' + without + ' team pages in seasons without shot charts) | tabs and states read: ' + scans + ' | teams opened: ' + teamsOpened + ' | players opened: ' + playersOpened + ' | sorts: ' + sorts + ' | files fetched: ' + fetched + ' | drawing calls: ' + draws);
   if (!draws) fail('the shot chart never drew');
-  if (teamsOpened < 5 * META.seasons.length) fail('only ' + teamsOpened + ' team pages opened');
+  if (teamsOpened < 2 * seasonsOpened || seasonsOpened !== META.seasons.length) fail('only ' + teamsOpened + ' team pages opened in ' + seasonsOpened + ' of ' + META.seasons.length + ' seasons');
+  if (META.seasons.some(y => !META.has[String(y)].shots) && !without) fail('no season without shot charts was opened');
   done();
 })().catch(e => { fail('the test itself failed: ' + (e && e.stack || e)); done(); });
 

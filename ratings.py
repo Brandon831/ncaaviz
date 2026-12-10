@@ -11,23 +11,27 @@ and a pace rating the same way (possessions per 40 minutes = average + pace(A) +
 division counts in the record and nowhere here.
 
 Three things keep a short season honest. Every offense and defense rating is pulled toward a starting point with the weight of
-`LAMBDA` possessions (about two games), so a team that has played three games is not rated on three games alone. The starting point
+`LAMBDA` possessions (about four games), so a team that has played three games is not rated on three games alone. The starting point
 is the team's rating of the season before, scaled by `CARRY`, not zero: a team new to Division I, or with no season before, starts
 at average, and a team that has not played yet is rated at its starting point. And the home edge is pulled toward last season's
 with the weight of `LAMBDA_HOME` possessions: in November the good teams are at home to the weak ones, and a home edge fitted
-freely takes the credit (it comes out three or four times too large in the first week). Pace is pulled toward the average pace
+freely takes the credit (it comes out two to three times too large in the first week). Pace is pulled toward the average pace
 with the weight of `LAMBDA_PACE` games and carries nothing over.
 `rating_test.py` measures these choices on games the fit did not see; the numbers here are the ones it supports.
 """
 import math
 import numpy as np, pandas as pd
 
-LAMBDA = 150.0     # possessions of pull toward the starting point, for offense and for defense
+LAMBDA = 300.0     # possessions of pull toward the starting point, for offense and for defense
 LAMBDA_HOME = 150000.0   # possessions of pull on the home edge toward last season's (a season has about 700,000 away from neutral floors)
 LAMBDA_PACE = 3.0  # games of pull toward average pace
-CARRY = 0.5        # share of last season's offense and defense rating a team starts from
-SIGMA = 11.7       # spread, in points, of final margins about the predicted margin (rating_test.py measures it)
+CARRY = 0.8        # share of last season's offense and defense rating a team starts from
+SIGMA = 11.4       # spread, in points, of final margins about the predicted margin (rating_test.py measures it)
 FT_POSS = 0.475    # share of free throws that end a possession (the usual college figure)
+# The league's average efficiency and pace start from last season's too, with next to no weight (a few games' worth against a
+# season's thousands): it only matters before a season's first games, when there is nothing else to say what an average team scores.
+LAMBDA_AVG = 1000.0    # possessions
+LAMBDA_TEMPO = 5.0     # games
 
 
 def possessions(tb):
@@ -66,24 +70,24 @@ def fit(rows, lam=LAMBDA, lam_pace=LAMBDA_PACE, prior=None, carry=CARRY, lam_hom
             if r: po[i] = carry * r['off']; pd_[i] = carry * r['def']
     a = rows.team.map(ix).values; b = rows.opp.map(ix).values; w = rows.poss.values.astype(float); m = len(rows)
     # unknowns: average, home edge, then each team's offense and defense, each as a distance from its starting point
-    h0 = float(prior['home']) if prior else 0.0
+    h0 = float(prior['home']) if prior else 0.0; a0 = float(prior['avg']) if prior else 0.0; t0 = float(prior['pace']) if prior else 0.0
     X = np.zeros((m, 2 + 2 * n)); r = np.arange(m)
     X[:, 0] = 1; X[:, 1] = rows['loc'].values; X[r, 2 + a] = 1; X[r, 2 + n + b] = -1
-    y = rows.eff.values - (po[a] - pd_[b]) - h0 * rows['loc'].values
-    P = np.zeros(2 + 2 * n); P[2:] = lam; P[1] = lam_home if prior else 0.0
+    y = rows.eff.values - a0 - (po[a] - pd_[b]) - h0 * rows['loc'].values
+    P = np.zeros(2 + 2 * n); P[2:] = lam; P[1] = lam_home if prior else 0.0; P[0] = LAMBDA_AVG if prior else 0.0
     XtW = X.T * w
     beta = np.linalg.solve(XtW @ X + np.diag(P) + 1e-9 * np.eye(2 + 2 * n), XtW @ y)
     off = po + beta[2:2 + n]; de = pd_ + beta[2 + n:]
     # the average is defined as the average team: the ratings are centered and the constant takes up the difference
-    avg = beta[0] + off.mean() - de.mean(); off = off - off.mean(); de = de - de.mean()
+    avg = a0 + beta[0] + off.mean() - de.mean(); off = off - off.mean(); de = de - de.mean()
 
     # pace: one row per game, both teams
     g = rows.drop_duplicates('game_id')
     ga = g.team.map(ix).values; gb = g.opp.map(ix).values; k = len(g); rr = np.arange(k)
     Z = np.zeros((k, 1 + n)); Z[:, 0] = 1; Z[rr, 1 + ga] += 1; Z[rr, 1 + gb] += 1
-    Q = np.zeros(1 + n); Q[1:] = lam_pace
-    tb = np.linalg.solve(Z.T @ Z + np.diag(Q) + 1e-9 * np.eye(1 + n), Z.T @ g.pace.values)
-    pace = tb[1:]; tau = tb[0] + 2 * pace.mean(); pace = pace - pace.mean()
+    Q = np.zeros(1 + n); Q[1:] = lam_pace; Q[0] = LAMBDA_TEMPO if prior else 0.0
+    tb = np.linalg.solve(Z.T @ Z + np.diag(Q) + 1e-9 * np.eye(1 + n), Z.T @ (g.pace.values - t0))
+    pace = tb[1:]; tau = t0 + tb[0] + 2 * pace.mean(); pace = pace - pace.mean()
     games = rows.groupby('team').size()
     return {'avg': float(avg), 'home': float(h0 + beta[1]), 'pace': float(tau),
             'teams': {t: {'off': float(off[i]), 'def': float(de[i]), 'pace': float(pace[i]), 'n': int(games.get(t, 0))} for t, i in ix.items()}}
