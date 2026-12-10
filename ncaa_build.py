@@ -6,8 +6,9 @@ which the page loads when a reader asks for them.
 
     python ncaa_build.py --raw raw --out docs/index.html
 
---raw      where the source files are kept between runs (downloaded on demand, about 100 MB a season)
---seasons  how many seasons to show, ending with the one in progress (default 2)
+--raw      where the source files are kept between runs (downloaded on demand: about 8 MB a season, 100 MB for one with shots)
+--since    the first season to show, as the year it ends (default: the first the source has box scores for, 2005-06)
+--seasons  or: how many seasons to show, ending with the one in progress (2 is enough for work on the page, and quick)
 --current  the season in progress, as the year it ends, if the build should not find it itself
 --league   which competition in source_espn.LEAGUES (default mbb, the only one built so far)
 
@@ -68,9 +69,20 @@ def four_factors(S, rows):
     return out
 
 
-def build_season(S, R, rows, league, outdir, conf_names):
-    """Writes the files of one season and returns its league payload. `conf_names` is every conference name seen so far, this
-    season's included: the source names a conference only on its conference games, and in November there are none yet."""
+def name_conferences(own, by_year, y):
+    """Names for season y's conferences: its own where the source gives one, else the nearest season's that does (later seasons
+    first: the source names more of them in recent years)."""
+    out = dict(own)
+    for other in sorted(by_year, key=lambda o: (abs(o - y), -o)):
+        for cid, v in by_year[other].items(): out.setdefault(cid, v)
+    return out
+
+
+def build_season(S, R, rows, league, outdir, conf_names, with_shots):
+    """Writes the files of one season and returns its league payload. `conf_names` is this season's conference names, filled from
+    other seasons where the source does not name one here (it names a conference on its conference games only: in November there
+    are none yet, and in older seasons some go unnamed). `with_shots` is whether this season has shot locations to show; without
+    them the files carry no shots at all."""
     L = src.LEAGUES[league]
     d1 = S.teams[S.teams.division == 'D1']
     done = S.games[S.games.completed]
@@ -92,16 +104,27 @@ def build_season(S, R, rows, league, outdir, conf_names):
                       'n': int(r['n']), 'off': r2(r['off']), 'def': r2(r['def']), 'pace': r2(r['pace']), 'sos': r2(sos[tid]) if tid in sos.index else None, 'f': fac.get(int(tid))})      # no schedule strength before a first rated game
 
     # the league's shots on a one-foot grid, twos and threes apart: the page takes its Division I averages by zone from this
-    sh = S.shots[S.shots.team_id.isin(set(d1.team_id))].copy()
-    sh['yr'] = np.round(sh.y - src.HOOP).astype(int); sh['xi'] = np.round(sh.x).astype(int)
-    cell = sh.groupby(['xi', 'yr']).apply(lambda d: [int((~d.three).sum()), int((~d.three & d.made).sum()), int(d.three.sum()), int((d.three & d.made).sum())], include_groups=False)
-    grid = [[int(x), int(y)] + v for (x, y), v in cell.items()]
+    grid = []
+    if with_shots:
+        sh = S.shots[S.shots.team_id.isin(set(d1.team_id))].copy()
+        sh['yr'] = np.round(sh.y - src.HOOP).astype(int); sh['xi'] = np.round(sh.x).astype(int)
+        cell = sh.groupby(['xi', 'yr']).apply(lambda d: [int((~d.three).sum()), int((~d.three & d.made).sum()), int(d.three.sum()), int((d.three & d.made).sum())], include_groups=False)
+        grid = [[int(x), int(y)] + v for (x, y), v in cell.items()]
+    # how much of the season the box scores cover: the games between two Division I teams the ratings could use, and the games
+    # (any opponent) with a line for each player
+    d1set = set(d1.team_id); both = done[done.home_id.isin(d1set) & done.away_id.isin(d1set)]; rated = set(rows.game_id)
+    any_d1 = done[done.home_id.isin(d1set) | done.away_id.isin(d1set)]
+    boxed = len(rated) / max(len(both), 1); pboxed = S.player_box[S.player_box.game_id.isin(set(any_d1.game_id))].game_id.nunique() / max(len(any_d1), 1)
 
-    confs = {str(int(c)): conf_names.get(int(c), {'name': f'Conference {int(c)}', 'short': f'Conf. {int(c)}', 'unnamed': 1}) for c in sorted(set(d1.conf_id))}
+    def named(c):
+        if c in conf_names: return conf_names[c]
+        if c == L.get('independents'): return {'name': 'Independents', 'short': 'Independent', 'none': 1}
+        return {'name': f'Conference {c}', 'short': f'Conf. {c}', 'unnamed': 1}
+    confs = {str(int(c)): named(int(c)) for c in sorted(set(d1.conf_id))}
     payload = {'season': S.year, 'label': label(S.year), 'asof': asof, 'games': int(len(done)), 'rated': int(rows.game_id.nunique()),
                'model': {'avg': r2(R['avg']), 'home': r2(R['home']), 'pace': r2(R['pace']), 'sigma': ratings.SIGMA, 'lambda': ratings.LAMBDA, 'carry': ratings.CARRY,
                          'paceGames': ratings.LAMBDA_PACE},
-               'confs': confs, 'teams': teams, 'grid': grid}
+               'boxed': round(boxed, 4), 'pboxed': round(pboxed, 4), 'shots': bool(with_shots), 'confs': confs, 'teams': teams, 'grid': grid}
 
     os.makedirs(outdir, exist_ok=True)
     with open(os.path.join(outdir, 'league.json'), 'w', encoding='utf-8') as f: f.write(dumps(payload))
@@ -112,10 +135,12 @@ def build_season(S, R, rows, league, outdir, conf_names):
     stat = ['min', 'pts', 'fgm', 'fga', 'fg3m', 'fg3a', 'ftm', 'fta', 'oreb', 'dreb', 'ast', 'stl', 'blk', 'tov', 'pf']
     tot = pb.groupby(['team_id', 'athlete_id'])[stat].sum()
     meta = pb.sort_values('game_id').groupby(['team_id', 'athlete_id']).agg(name=('name', 'last'), pos=('pos', 'last'), no=('jersey', 'last'), gp=('game_id', 'nunique'), gs=('starter', 'sum'))
-    side = S.games.set_index('game_id')
-    shots = S.shots.assign(yr=np.round(S.shots.y - src.HOOP).astype(int), xi=np.round(S.shots.x).astype(int), f=S.shots.made.astype(int) + 2 * S.shots.three.astype(int))
-    shots['defender'] = np.where(shots.team_id.values == side.home_id.reindex(shots.game_id).values, side.away_id.reindex(shots.game_id).values, side.home_id.reindex(shots.game_id).values)
-    by_team = {k: v for k, v in shots.groupby('team_id')}; by_def = {k: v for k, v in shots.groupby('defender')}
+    by_team, by_def = {}, {}
+    if with_shots:
+        side = S.games.set_index('game_id')
+        shots = S.shots.assign(yr=np.round(S.shots.y - src.HOOP).astype(int), xi=np.round(S.shots.x).astype(int), f=S.shots.made.astype(int) + 2 * S.shots.three.astype(int))
+        shots['defender'] = np.where(shots.team_id.values == side.home_id.reindex(shots.game_id).values, side.away_id.reindex(shots.game_id).values, side.home_id.reindex(shots.game_id).values)
+        by_team = {k: v for k, v in shots.groupby('team_id')}; by_def = {k: v for k, v in shots.groupby('defender')}
     by_games = {k: v for k, v in tg.groupby('team')}
     for tid in sorted(d1ids):
         players = []
@@ -131,52 +156,59 @@ def build_season(S, R, rows, league, outdir, conf_names):
             elif o not in d1ids and o in info.index: opps[str(o)] = {'short': info.short[o], 'abbr': info.abbr[o]}
             row = {'d': g.date, 'o': o, 's': g.site}
             if g.done: row['r'] = [int(g.pf), int(g.pa)]
+            if g.done and o in d1ids and g.game_id not in rated: row['x'] = 1      # played, but with no box score: not in the ratings
             if g.done and g.ot: row['ot'] = int(g.ot)
             if g.conf: row['c'] = 1
             if g.note: row['n'] = g.note
             if g.opp_rank: row['sd' if g.post else 'k'] = int(g.opp_rank)      # the opponent's poll rank, or its seed in the postseason
             if g.post: row['p'] = 1
             games.append(row)
-        own = by_team.get(tid); ag = by_def.get(tid)
-        flat = [] if own is None else [int(v) for row in zip(own.xi, own.yr, own.f, own.athlete_id.map(pix).fillna(-1).astype(int)) for v in row]
-        against = [] if ag is None else [int(v) for row in zip(ag.xi, ag.yr, ag.f) for v in row]
-        with open(os.path.join(outdir, f'team-{int(tid)}.json'), 'w', encoding='utf-8') as f:
-            f.write(dumps({'id': int(tid), 'season': S.year, 'games': games, 'opps': opps, 'players': players, 'shots': flat, 'against': against}))
+        out = {'id': int(tid), 'season': S.year, 'games': games, 'opps': opps, 'players': players}
+        if with_shots:
+            own = by_team.get(tid); ag = by_def.get(tid)
+            out['shots'] = [] if own is None else [int(v) for row in zip(own.xi, own.yr, own.f, own.athlete_id.map(pix).fillna(-1).astype(int)) for v in row]
+            out['against'] = [] if ag is None else [int(v) for row in zip(ag.xi, ag.yr, ag.f) for v in row]
+        with open(os.path.join(outdir, f'team-{int(tid)}.json'), 'w', encoding='utf-8') as f: f.write(dumps(out))
     return payload
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--raw', default='raw'); ap.add_argument('--out', default='docs/index.html'); ap.add_argument('--league', default='mbb', choices=sorted(src.LEAGUES))
-    ap.add_argument('--seasons', type=int, default=2); ap.add_argument('--current', type=int); ap.add_argument('--no-refresh', action='store_true')
+    ap.add_argument('--since', type=int); ap.add_argument('--seasons', type=int); ap.add_argument('--current', type=int); ap.add_argument('--no-refresh', action='store_true')
     a = ap.parse_args()
     L = src.LEAGUES[a.league]; refresh = not a.no_refresh
     cur = a.current or current_season(a.raw, a.league, CURRENT, refresh)
-    shown = list(range(cur - max(a.seasons, 1) + 1, cur + 1))
-    print(f'{L["name"]}: season in progress {label(cur)}; showing {", ".join(label(y) for y in shown)}', file=sys.stderr)
+    first = cur - max(a.seasons, 1) + 1 if a.seasons else max(a.since or L['first'], L['first'])
+    shown = list(range(min(first, cur), cur + 1))
+    print(f'{L["name"]}: season in progress {label(cur)}; showing {label(shown[0])} to {label(cur)} ({len(shown)} seasons)', file=sys.stderr)
 
     notes = []
     # the season before the first one shown is read for its ratings only: they are where the first one's ratings start
     before = src.load_season(a.raw, a.league, shown[0] - 1, shots=False, settle=refresh)
     R = ratings.fit(ratings.game_rows(before, L), prior=None)
-    conf_names = dict(before.confs)
+    names_by_year = {y: src.conference_names(a.raw, a.league, y, refresh and y == cur, settle=refresh) for y in [shown[0] - 1] + shown}
     docs = os.path.dirname(os.path.abspath(a.out)); data = os.path.join(docs, 'data')
     if os.path.isdir(data): shutil.rmtree(data)
     payloads = {}
     for y in shown:
-        S = src.load_season(a.raw, a.league, y, refresh=refresh and y == cur, settle=refresh)
+        # the play-by-play is read only for the seasons in which the source locates the shots
+        read_shots = L.get('shots_since') is None or y >= L['shots_since']
+        S = src.load_season(a.raw, a.league, y, refresh=refresh and y == cur, shots=read_shots, settle=refresh)
         rows = ratings.game_rows(S, L)
         # every Division I team is rated, one that has not played yet at its starting point
         R = ratings.fit(rows, prior=R, teams=set(S.teams[S.teams.division == 'D1'].team_id))
-        conf_names.update(S.confs)
-        payloads[y] = build_season(S, R, rows, a.league, os.path.join(data, str(y)), conf_names)
+        conf_names = name_conferences(S.confs, names_by_year, y)
+        cover = len(S.shots) / max(S.team_box.fga.sum(), 1)
+        with_shots = read_shots and cover >= 0.9      # a season with a sample of its shots located would mislead: all or nothing
+        payloads[y] = build_season(S, R, rows, a.league, os.path.join(data, str(y)), conf_names, with_shots)
         p = payloads[y]
         unnamed = [k for k, v in p['confs'].items() if v.get('unnamed')]
         if unnamed: notes.append(f'{label(y)}: the source has not named conference {", ".join(unnamed)} yet.')
-        short = len(S.shots) / max(S.team_box.fga.sum(), 1)
-        if short < 0.97: notes.append(f'{label(y)}: only {short:.0%} of field-goal attempts have a shot location.')
-        print(f'{label(y)}: {p["games"]} games through {p["asof"]}, {p["rated"]} between two Division I teams; {len(p["teams"])} teams in {len(p["confs"])} conferences; '
-              f'{len(S.shots)} shots ({short:.1%} of the box scores’ attempts)', file=sys.stderr)
+        if read_shots and cover < 0.97: notes.append(f'{label(y)}: only {cover:.0%} of field-goal attempts have a shot location' + ('.' if with_shots else ', so the season has no shot charts.'))
+        if p['boxed'] < 0.98: notes.append(f'{label(y)}: box scores for {p["boxed"]:.0%} of the games between two Division I teams; the ratings rest on those.')
+        print(f'{label(y)}: {p["games"]} games through {p["asof"]}, {p["rated"]} rated ({p["boxed"]:.0%} of those between two Division I teams); {len(p["teams"])} teams in {len(p["confs"])} conferences; '
+              + (f'{len(S.shots)} shots ({cover:.1%} of the box scores’ attempts)' if read_shots else 'no shot locations'), file=sys.stderr)
 
     test = None
     tp = os.path.join(HERE, 'static', 'ratingtest.json')
@@ -184,6 +216,8 @@ def main():
         with open(tp, encoding='utf-8') as f: test = json.load(f)
     meta = {'league': a.league, 'name': L['name'], 'short': L['short'], 'built': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'current': cur,
             'seasons': shown, 'labels': {str(y): label(y) for y in shown}, 'periods': L['periods'], 'arc': L['arc'], 'corner': L['corner'], 'hoop': src.HOOP,
+            # what each season has, for the menus and the About tab: games, the share with box scores, whether shots are located
+            'has': {str(y): {'games': payloads[y]['games'], 'boxed': payloads[y]['boxed'], 'pboxed': payloads[y]['pboxed'], 'shots': payloads[y]['shots']} for y in shown},
             'headshots': L['headshots'], 'notes': notes, 'test': test}
     with open(os.path.join(HERE, 'template.html'), encoding='utf-8') as f: html = f.read()
     if html.count('/*DATA*/') != 1: sys.exit('template.html must contain the /*DATA*/ marker exactly once')

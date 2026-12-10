@@ -5,8 +5,9 @@ and shot charts for every team and player. It is built from ESPN's play-by-play,
 [sportsdataverse](https://github.com/sportsdataverse/sportsdataverse-data) project republishes them every day, and it is a sibling of
 the NBA dashboard (`Brandon831/nbaviz`): the same look, the same way of building, the same kind of checks.
 
-**Status: a first version.** Three views and an About tab, two seasons, men only. The repository is private and nothing is published
-yet; "Publishing" below says what it takes. "What is not here yet" lists what the NBA dashboard has and this does not.
+**Status: a first version.** Three views and an About tab, every season from 2005-06, men only. The repository is private and
+nothing is published yet; "Publishing" below says what it takes. "What is not here yet" lists what the NBA dashboard has and this
+does not.
 
 ## What the page shows
 
@@ -37,15 +38,17 @@ so, and brings the one asked for back when the season changes to one that has it
     node render_test.js docs/index.html
     cd docs && python -m http.server        # then open http://localhost:8000
 
-The first build downloads 150 to 200 MB into `raw/` (the play-by-play of a season is about 90 MB) and takes a few minutes. Later
-builds take about ten seconds plus a fresh download of the season in progress; `--no-refresh` uses the copy already in `raw/`.
-The page has to be opened from a web address, not from the file: it fetches each team's file when asked.
+The first build downloads about 350 MB into `raw/` (8 MB for each season, and 90 MB more for each season with shot locations)
+and takes a few minutes. Later builds take about a minute plus a fresh download of the season in progress; `--no-refresh` uses the
+copy already in `raw/`. For work on the page, `--seasons 2` builds the two newest seasons in ten seconds, and every check runs on
+that. The page has to be opened from a web address, not from the file: it fetches each team's file when asked.
 
 | Option | What it does |
 |---|---|
 | `--raw DIR` | where the source files are kept between runs |
 | `--out FILE` | the page; the data files go in `data/` beside it |
-| `--seasons N` | how many seasons to show, ending with the one in progress (default 2) |
+| `--since YEAR` | the first season to show, as the year it ends (default 2006, the first the source has box scores for) |
+| `--seasons N` | or: how many seasons to show, ending with the one in progress |
 | `--current YEAR` | the season in progress, as the year it ends, if the build should not find it itself |
 | `--no-refresh` | do not download the season in progress again |
 | `--league mbb` | which competition; `mbb` is the only one built so far |
@@ -77,7 +80,8 @@ when asked for:
     docs/data/<year>/team-<id>.json     one team: its games, its players' totals, its shots and its opponents' shots (about 35 KB
                                         for a full season)
 
-Two seasons are 732 files and 19 MB. A team is its ESPN id, a number.
+The 22 seasons from 2005-06 are 7,786 files and 55 MB: a season with shots is about 13 MB, one without about 2. A team is its ESPN
+id, a number.
 
 ### The tables every source returns
 
@@ -100,6 +104,31 @@ is no Division II here, and adding it means a second source. The seam for it is 
 `load_season` that returns the same six tables, with `division` set to what it covers, and the build does not need to know which
 source filled them. The women's game is a smaller step: ESPN publishes it in the same layout, and `LEAGUES['wbb']` in
 `source_espn.py` names its files, but it has not been built or tested.
+
+## How far back it goes
+
+Measured in December 2026 by running the build's own reader over every file the source has:
+
+| Seasons | Results | Box scores | Play-by-play | Shot locations |
+|---|---|---|---|---|
+| 2002-03, 2003-04 | yes | none | almost none | none |
+| 2004-05 | yes | 86% of games | none | none |
+| 2005-06 to 2012-13 | yes | 95% rising to 100% | 21% rising to 67% of games | none |
+| 2013-14 to 2023-24 | yes | 99 to 100% | 86 to 98% of games | 6 to 14% of shots |
+| 2024-25 | yes | 100% | 98% | 27% of shots |
+| 2025-26 on | yes | 100% | 100% | 100% |
+
+Ratings, the four factors and the players' figures need box scores, so the page starts at 2005-06 (`first` in `source_espn.py`).
+Two seasons, 2005-06 and 2006-07, have box scores for 96% of their games; the page says so on Ratings and marks each such game
+"No box score" in a team's schedule: it counts in the record and nowhere else.
+
+Shot charts need every shot located, so they start at 2025-26 (`shots_since`). Before that ESPN located a small sample of shots,
+which would mislead more than it showed: a season has shot charts or it has none. The build does not read the play-by-play of the
+earlier seasons at all, which is why they cost 8 MB each to download and not 100. Substitutions also begin in 2024-25 (a quarter of
+games), so on/off and lineup figures could never go further back than that.
+
+Conference membership is ESPN's for the season in question (Syracuse is in the Big East in 2007-08). Where it does not name a
+conference in a season, the name comes from the nearest season that has it. Its group for teams in no conference is "Independents".
 
 ## The ratings
 
@@ -192,8 +221,6 @@ Compared with the NBA dashboard:
 - **Projections**: the conference races and the tournament field. The ratings already give a projected record on each team's page.
 - **Awards.** The NBA ladders are fitted to NBA voting and do not carry over.
 - **The page's colors following the reader's team**, and a masthead picture.
-- **More seasons.** `--seasons` takes any number; shot locations before 2025-26 have not been examined, and the play-by-play gets
-  thin before about 2008.
 - **A copy of the source files** in a release of this repository, as the NBA dashboard keeps, in case the source withdraws them.
 - **An injury report.** ESPN publishes none for college teams.
 

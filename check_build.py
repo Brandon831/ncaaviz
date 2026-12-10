@@ -62,9 +62,12 @@ def check_league(y, L):
     for t in T: sizes[str(t['conf'])] = sizes.get(str(t['conf']), 0) + 1
     for c, v in L['confs'].items():
         if v.get('unnamed'): note(f'{y}: the source has not named conference {c} yet')
-        if sizes.get(c, 0) < 2: note(f'{y}: {v.get("short")} has {sizes.get(c, 0)} team')
+        if sizes.get(c, 0) < 2 and not v.get('none'): note(f'{y}: {v.get("short")} has {sizes.get(c, 0)} team')
     for c in L.get('grid', []):
         if len(c) != 6 or not (0 <= c[0] <= 50 and -6 <= c[1] <= 89) or c[3] > c[2] or c[5] > c[4]: bad(f'{y}: a cell of the league shot grid is wrong: {c}'); break
+    if not L.get('shots') and L.get('grid'): bad(f'{y}: a season marked as having no shot locations has a shot grid')
+    if L.get('shots') and not L.get('grid'): bad(f'{y}: a season marked as having shot locations has no shot grid')
+    if not finite(L.get('boxed')) or L['boxed'] < 0.9: bad(f'{y}: box scores for only {L.get("boxed", 0):.0%} of the games between two Division I teams: too few to rate the season on')
 
 
 def check_teams(y, L, folder):
@@ -96,6 +99,7 @@ def check_teams(y, L, folder):
         for p in P:
             if p['gp'] < 1 or p['min'] < 1 or p['fgm'] > p['fga'] or p['fg3m'] > p['fg3a'] or p['ftm'] > p['fta'] or p['fg3a'] > p['fga'] or min(p[k] for k in ('pts', 'oreb', 'dreb', 'ast', 'stl', 'blk', 'tov', 'pf')) < 0:
                 bad(f'{y}: {name}: {p["name"]} has a box score line that cannot be'); break
+        if bool(L.get('shots')) != ('shots' in T and 'against' in T): bad(f'{y}: {name}: the file and the league table disagree on whether the season has shot locations')
         s = T.get('shots', []); a = T.get('against', [])
         if len(s) % 4 or len(a) % 3: bad(f'{y}: {name}: the shot lists are cut short')
         for j in range(0, len(s) - 3, 4):
@@ -110,11 +114,15 @@ def check_teams(y, L, folder):
     for (a, b, d, pf, pa, s) in results:
         if b in by_id and b in files and (b, a, d, pa, pf, flip[s]) not in results: missing += 1
     if missing: bad(f'{y}: {missing} results are in one team’s file and not in its opponent’s')
-    if fgm and not 0.97 <= made / fgm <= 1.03: bad(f'{y}: the shot lists hold {made} makes and the box scores {fgm} ({made / fgm:.1%}): the shots have come apart from the box scores')
-    if pts_games and abs(pts_players / pts_games - 1) > 0.01: bad(f'{y}: players’ points ({pts_players}) and final scores ({pts_games}) differ by more than 1%')
-    grid = sum(c[2] + c[4] for c in L.get('grid', []))
-    if grid != shots: bad(f'{y}: the league shot grid holds {grid} shots and the team files {shots}')
-    if low: note(f'{y}: {low} team{"s" if low != 1 else ""} with under 90% of their makes located')
+    if L.get('shots'):
+        if fgm and not 0.97 <= made / fgm <= 1.03: bad(f'{y}: the shot lists hold {made} makes and the box scores {fgm} ({made / fgm:.1%}): the shots have come apart from the box scores')
+        grid = sum(c[2] + c[4] for c in L.get('grid', []))
+        if grid != shots: bad(f'{y}: the league shot grid holds {grid} shots and the team files {shots}')
+        if low: note(f'{y}: {low} team{"s" if low != 1 else ""} with under 90% of their makes located')
+    # players' points against final scores: equal where every game has its players' lines, and short by the missing share where not
+    if pts_games:
+        share = pts_players / pts_games; want = L.get('pboxed', 1)
+        if abs(share - want) > (0.01 if want >= 0.995 else 0.03): bad(f'{y}: players’ points are {share:.1%} of the final scores, where the players’ lines cover {want:.1%} of the games')
     return len(files), shots
 
 
@@ -135,11 +143,12 @@ def main():
             if not os.path.exists(p): bad(f'{y}: league.json is missing'); continue
             with open(p, encoding='utf-8') as f: L = json.load(f)
             if y == meta.get('current') and L != D.get('league'): bad(f'{y}: the league table inside the page is not the one in league.json')
+            if (meta.get('has') or {}).get(str(y), {}).get('shots') != L.get('shots'): bad(f'{y}: the page’s list of seasons and league.json disagree on whether the season has shot locations')
             lab = meta.get('labels', {}).get(str(y), str(y))
             check_league(lab, L)
             n, shots = check_teams(lab, L, os.path.join(data, str(y)))
-            summary.append(f'{meta["labels"][str(y)]}: {len(L["teams"])} teams, {n} team files, {L["games"]} games through {L["asof"]}, {shots} shots')
-    print(f'{page}: {os.path.getsize(page) / 1e6:.2f} MB | ' + ' | '.join(summary))
+            summary.append(f'{meta["labels"][str(y)]}: {len(L["teams"])} teams, {n} files, {L["games"]} games, ' + (f'{shots} shots' if L.get('shots') else 'no shot locations'))
+    print(f'{page}: {os.path.getsize(page) / 1e6:.2f} MB, {len(summary)} seasons'); [print('  ' + x) for x in summary]
     for n in NOTES: print('note:', n)
     if PROBLEMS:
         print('PROBLEMS:'); [print(' -', p) for p in PROBLEMS[:40]]

@@ -29,8 +29,10 @@ sportsdataverse mirror) and published to GitHub Pages from `docs/` once Pages is
     python check_ratings.py docs/index.html     # the page's MODEL block vs ratings.py on 60 matchups a season (needs node)
     node smoke_test.js docs/index.html          # drives every tab in jsdom; fails on an error or a link whose id is empty
     node render_test.js docs/index.html         # draws the shot chart on a real canvas; fails on NaN in a drawing command
-The first build in a fresh checkout downloads 150 to 200 MB (a few minutes). After that a build takes about ten seconds plus the
-download of the season in progress; `--no-refresh` skips that download and uses the copy in `raw/`.
+The build shows every season from 2005-06. The first one in a fresh checkout downloads about 350 MB (a few minutes); after that
+it takes about a minute plus the download of the season in progress, which `--no-refresh` skips. For work on the page, add
+`--seasons 2`: the two newest seasons in ten seconds, and all four checks run on that. Use the full build when `source_espn.py`,
+`ratings.py` or `ncaa_build.py` changes.
 `node page_shots.js docs/index.html --views team,"#shots?t=130&p=opp"` saves screenshots and prints the errors the page threw; its
 options (phone width, dark mode, the reader's team, ESPN refused, a close-up) are at the top of the file. It needs Playwright,
 which a cloud session has. `python rating_test.py` tests the ratings on games they have not seen and prints a table.
@@ -63,11 +65,16 @@ which a cloud session has. `python rating_test.py` tests the ratings on games th
     `data-of`, the player's team). Do not put either on a container or a picture; a logo carries `data-tm` for its own bookkeeping.
 12. The shot coverage is a tripwire: `check_build.py` fails if the makes in the shot lists and in the box scores differ by more
     than 3% over a season. If it trips, the play-by-play and the box scores have come apart; do not loosen the check.
-13. The address is the state. A change of tab, team or player sets `S.step` so that the address gets a new step in the browser's
+13. A season has shot charts or it has none (`shots` in its `league.json`, `has` in the page's data). The build reads the
+    play-by-play only from `shots_since` on, and a season whose shots are not nearly all located gets no shots at all in its files.
+    A view that needs shots has to say why it is empty in a season without them; `smoke_test.js` opens such seasons.
+14. A game with no box score (`x` in a team file's games) counts in the record and is in no rating, factor or player figure. Older
+    seasons have them; `check_ratings.py` reproduces the schedule strength exactly only because they are marked.
+15. The address is the state. A change of tab, team or player sets `S.step` so that the address gets a new step in the browser's
     history (Back returns there); a sort, a filter or a season rewrites the step in place. A new control has to choose one.
-14. A place is shared by teams level on the figure (1, 2, 2, 4), everywhere a place is printed. `indexLeague` and `colRank` both do
+16. A place is shared by teams level on the figure (1, 2, 2, 4), everywhere a place is printed. `indexLeague` and `colRank` both do
     it; do not number rows by their position in a sorted list.
-15. `raw/` outlives a run (the workflow caches it). A finished season's file is downloaded once more if its copy dates from before
+17. `raw/` outlives a run (the workflow caches it). A finished season's file is downloaded once more if its copy dates from before
     July of the year the season ended (`source_espn.fetch`, `settle`); keep that when changing how files are fetched.
 
 ## Style

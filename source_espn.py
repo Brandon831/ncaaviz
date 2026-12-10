@@ -19,13 +19,23 @@ RELEASES = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/dow
 # One entry per competition. `tag` and `sched` name the release files; the rest is what differs on the court.
 # The men's three-point line is 22 ft 1.75 in from the hoop (since 2019-20), straight in the corners 3 ft 4.125 in from the sideline.
 # 'wbb' is here to show what a second competition takes; it has not been built or tested yet.
+#
+# What the source holds, season by season (men, measured in December 2026 by reading every file):
+#   results           from 2002-03
+#   box scores        none for 2002-03 and 2003-04; 86% of games in 2004-05; 95% in 2005-06; 99 to 100% from 2007-08
+#   play-by-play      a fifth of games in 2005-06, two thirds by 2009-10, 86% from 2013-14, 98% from 2021-22
+#   shot locations    none before 2013-14; 6 to 14% of shots from then to 2023-24; 27% in 2024-25; every shot from 2025-26
+#   substitutions     a quarter of games in 2024-25; every game from 2025-26
+# `first` is the first season with box scores for nearly every game (the ratings need them); `shots_since` the first with nearly
+# every shot located. The build shows seasons from `first`, and reads the play-by-play (by far the largest file) from `shots_since`.
+# `independents` is ESPN's group for teams in no conference (it files the short-lived Great West there too); it has no name in the files.
 LEAGUES = {
     'mbb': {'name': 'NCAA Division I men’s basketball', 'short': 'Men’s college basketball', 'tag': 'espn_mens_college_basketball',
             'sched': 'mbb_schedule_{y}.parquet', 'periods': 2, 'period_minutes': 20, 'ot_minutes': 5, 'headshots': 'mens-college-basketball',
-            'arc': 22.146, 'corner': 3.344},
+            'arc': 22.146, 'corner': 3.344, 'first': 2006, 'shots_since': 2026, 'independents': 43},
     'wbb': {'name': 'NCAA Division I women’s basketball', 'short': 'Women’s college basketball', 'tag': 'espn_womens_college_basketball',
             'sched': 'wbb_schedule_{y}.parquet', 'periods': 4, 'period_minutes': 10, 'ot_minutes': 5, 'headshots': 'womens-college-basketball',
-            'arc': 22.146, 'corner': 3.344},
+            'arc': 22.146, 'corner': 3.344, 'first': 2026, 'shots_since': 2026},
 }
 HOOP = 5.25           # feet from the baseline to the center of the hoop
 SHOT_TYPES = ['JumpShot', 'LayUpShot', 'DunkShot', 'TipShot', 'Shot']
@@ -127,6 +137,16 @@ def season_ready(raw, league, y, refresh=True):
         raise
 
 
+def conference_names(raw, league, y, refresh=False, settle=False):
+    """Conference id -> {'name', 'short'} as season y's schedule names them. ESPN names a conference on its conference games only, and
+    in older seasons not on all of them, so a season's own list can be short; the build fills it from the seasons around it."""
+    s = pd.read_parquet(fetch(raw, league, 'sched', y, refresh, settle), columns=['groups_id', 'groups_name', 'groups_short_name'])
+    g = s[s.groups_id.notna() & s.groups_name.notna()]; out = {}
+    for cid, name, short in zip(_int(g.groups_id), g.groups_name.astype(str), g.groups_short_name.astype(str)):
+        if cid > 0 and cid not in out: out[int(cid)] = {'name': name.replace("'", '\u2019'), 'short': short.replace("'", '\u2019')}
+    return out
+
+
 def load_season(raw, league, y, refresh=False, shots=True, settle=False):
     """Season y (the year it ends: 2026 is 2025-26) as the tables described above. With shots=False the play-by-play, by far the
     largest file, is neither downloaded nor read, and the shots table is empty: the ratings need only the other three files."""
@@ -166,11 +186,7 @@ def load_season(raw, league, y, refresh=False, shots=True, settle=False):
     t['division'] = np.where(t.conf_id > 0, 'D1', 'other')
     teams = t[t.team_id > 0][TEAM_COLS].sort_values('team_id').reset_index(drop=True)
 
-    # conference names: ESPN gives them on conference games only
-    confs = {}
-    g = s[s.groups_id.notna()] if 'groups_id' in s.columns else s.iloc[0:0]
-    for cid, name, short in zip(_int(g.groups_id), g.groups_name.astype(str), g.groups_short_name.astype(str)):
-        if cid > 0 and cid not in confs: confs[int(cid)] = {'name': name.replace("'", '\u2019'), 'short': short.replace("'", '\u2019')}
+    confs = conference_names(raw, league, y, refresh, settle)
 
     ok = set(games[games.completed].game_id)
     tb = pd.read_parquet(fetch(raw, league, 'tbox', y, refresh, settle))
