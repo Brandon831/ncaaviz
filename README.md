@@ -21,7 +21,9 @@ does not.
 - **Shot Charts.** A team's shots, its opponents' shots, or one player's, on a half court drawn as it is marked. By zone: ten zones
   that follow the court's own lines (the rim, the paint, mid-range and above the break each in three parts, the two corners), each
   with its percentage and its share of the shots, colored against the Division I percentage from the same zone. Or as a shot map:
-  one player's shots one by one, made and missed, or a whole team's as how many came from each square foot. Red is always the
+  one player's shots one by one, made and missed, or a whole team's as how many came from each square foot, the dot growing with
+  the count up to the team's busiest square foot. A zone's share is left off the chart where it would not fit its zone (a phone's
+  corners, mostly); the table beside it always has it. Red is always the
   better side for the team on show, so on a defense it marks where opponents shoot below the average.
 - **About.** Where the data comes from, how the ratings work, and how well they predicted games they had not seen.
 
@@ -233,7 +235,7 @@ The scheduled build publishes only if all four pass, and `check.yml` runs the sa
 | `check_build.py` | The data marker left in the page; a script that does not parse; a team with no file; a record that its games do not add up to; a result one team has and its opponent does not; a shot off the court; ratings that are not centered; shot lists and box scores more than 3% apart; players' points and final scores apart; a season whose teams play their conference games against teams of other conferences. |
 | `check_ratings.py` | The page's arithmetic (`MODEL.predict`) and `ratings.py` disagreeing on any of 60 matchups a season; settings in the files that are not the ones `ratings.py` has now; a square of the shot grid that falls in no zone; schedule strength that cannot be worked out again from the team files. |
 | `smoke_test.js` | A script error, a rejected promise, text that reads NaN or undefined, or a link with an empty id, anywhere in a walk through every tab, every season, sort and menu, team pages in each season (with and without shot charts), players' charts, the search box, the keyboard, Back and the address bar. |
-| `render_test.js` | A drawing command with NaN or Infinity in it (a browser skips those in silence), a chart with nothing drawn, or a blank picture, in six states of the shot chart drawn on a real canvas. |
+| `render_test.js` | A drawing command with NaN or Infinity in it (a browser skips those in silence), a chart with nothing drawn, or a blank picture, in eight states of the shot chart drawn on a real canvas. |
 
 ## Publishing
 

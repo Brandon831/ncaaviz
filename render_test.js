@@ -56,8 +56,10 @@ const flat = a => a.reduce((o, v) => o.concat(Array.isArray(v) ? flat(v) : [v]),
     if (badCmd.length) fail(name + ': ' + badCmd.length + ' drawing commands carry NaN or Infinity, the first is ' + badCmd[0][0] + '(' + badCmd[0][1].join(', ') + ')');
     const paths = log.filter(c => /^(moveTo|lineTo|arc|rect|fillRect|strokeRect)$/.test(c[0])).length, texts = log.filter(c => c[0] === 'fillText').length;
     if (paths < 15) fail(name + ': only ' + paths + ' path commands: the court was not drawn');
-    // a desk chart writes a percentage and a share of the shots in each of ten zones; a phone's leaves the share out of the two corners and the rim
-    if (view === 'zones' && texts !== (wide ? 17 : 20)) fail(name + ': ' + texts + ' labels drawn, expected ' + (wide ? 17 : 20));
+    // a desk chart writes a percentage and a share of the shots in each of ten zones; a phone's leaves the share out of the two corners and the
+    // rim, and out of any other zone it would run over (that depends on the typeface this machine has, so a range)
+    if (view === 'zones' && (wide ? texts < 10 || texts > 17 : texts < 18 || texts > 20)) fail(name + ': ' + texts + ' labels drawn, expected ' + (wide ? '10 to 17' : '18 to 20'));
+    if (!/\S/.test(d.getElementById('sh-legend').textContent)) fail(name + ': the key under the chart is empty');
     // one player's shots are drawn one by one; a whole team's as a dot for each square foot shots came from
     const arcs = log.filter(c => c[0] === 'arc').length, L0 = app.state.last;
     if (view === 'shots' && !L0.map && L0.shots.length && arcs < L0.shots.length - L0.tl.far) fail(name + ': fewer dots than shots');

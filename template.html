@@ -40,7 +40,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16p
 h2{font:800 28px/1 var(--head);margin:0 0 10px;letter-spacing:.01em}
 h3{font:700 20px/1 var(--head);margin:0 0 8px;letter-spacing:.01em}
 
-/* the masthead, with the half court the charts use drawn behind the name */
+/* the masthead, with the near end of the court the charts draw behind the name (it stops a little above the arc) */
 .mast{background:var(--mast);color:var(--mast-ink);border-bottom:1px solid var(--mast-rule);position:relative;overflow:hidden}
 .mast-in{max-width:1180px;margin:0 auto;padding:22px 18px 0;position:relative}
 .mast-court{position:absolute;right:16px;bottom:0;height:calc(100% - 6px);width:auto;aspect-ratio:50/31;color:var(--mast-ink);opacity:.26;pointer-events:none}
@@ -135,6 +135,7 @@ td.opc{width:1%}
 .two.one{grid-template-columns:minmax(0,1fr)}
 .stage{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:0 16px;align-items:start}
 #sh-zones th,#sh-zones td,#tm-profile th,#tm-profile td{padding-left:7px;padding-right:7px}
+td.zn{white-space:normal}   /* a zone's name may take two lines, so that on a phone the table fits its card */
 @media (max-width:900px){.two,.stage{grid-template-columns:minmax(0,1fr)}}
 .courtwrap{padding:14px 14px 10px}
 #court{display:block;margin:0 auto;max-width:100%;border-radius:3px}
@@ -151,7 +152,7 @@ ul.about{padding-left:20px;max-width:80ch}ul.about li{margin:7px 0}
 <body>
 <header class="mast">
   <div class="mast-in">
-    <svg class="mast-court" viewBox="0 0 50 31" aria-hidden="true"><path d="M0 0V31H50V0"/><rect x="19" y="12" width="12" height="19"/><circle cx="25" cy="12" r="6"/><path d="M3.344 31V21.12A22.146 22.146 0 0 1 46.656 21.12V31"/><circle cx="25" cy="25.75" r=".75"/><path d="M22 27H28"/></svg>
+    <svg class="mast-court" viewBox="0 0 50 31" aria-hidden="true"><path d="M0 0V31H50V0"/><rect x="19" y="12" width="12" height="19"/><path d="M19 12A6 6 0 0 1 31 12"/><path d="M3.344 31V21.12A22.146 22.146 0 0 1 46.656 21.12V31"/><circle cx="25" cy="25.75" r=".75"/><path d="M22 27H28"/></svg>
     <div class="brand">
       <h1>College Basketball</h1>
       <p id="mast-sub"></p>
@@ -200,7 +201,7 @@ ul.about{padding-left:20px;max-width:80ch}ul.about li{margin:7px 0}
     </div>
     <div class="two" id="tm-two">
       <div class="card pad"><h3>Four factors</h3><div class="tscroll" id="tm-factors"></div><p class="smn">Games between two Division I teams. Shooting is effective field-goal percentage (a three counts as one and a half makes); turnovers are per 100 possessions; offensive rebounding is the share of a team&rsquo;s own misses it rebounds; the free-throw rate is attempts per 100 field-goal attempts. Red is better than the Division I average, blue worse.</p></div>
-      <div class="card pad" id="tm-profile-card"><h3>Shot profile</h3><div class="tscroll" id="tm-profile"><p class="load">Loading the shots&hellip;</p></div><p class="smn">Where this team&rsquo;s shots come from and how they fall, beside every Division I team&rsquo;s, and how opponents shoot from the same places against it. Red is the better side of the Division I percentage for this team, blue the worse: for opponents, that is shooting below it.</p></div>
+      <div class="card pad" id="tm-profile-card"><h3>Shot profile</h3><div class="tscroll" id="tm-profile"><p class="load">Loading the shots&hellip;</p></div><p class="smn">Where this team&rsquo;s shots come from and how they fall, beside every Division I team&rsquo;s, and how opponents shoot from the same places against it. Red is the better side of the Division I percentage for this team and blue the worse. In the Opp. FG% column, red is opponents shooting below it.</p></div>
     </div>
     <div class="card pad"><h3>Players</h3><div class="tscroll" id="tm-players"><p class="load">Loading the players&hellip;</p></div><p class="smn" id="tm-players-note"></p></div>
     <div class="card pad"><h3>Schedule and results</h3><div class="tscroll" id="tm-sched"><p class="load">Loading the schedule&hellip;</p></div><p class="smn" id="tm-sched-note"></p></div>
@@ -268,6 +269,7 @@ var MODEL = {
     {name:'Above the break, right', group:4, three:1, note:'Other threes, right of the chart'}
   ],
   GROUPS: ['At the rim', 'Paint', 'Mid-range', 'Corner three', 'Above the break'],
+  GROUP_NOTES: ['Twos within 4.5 feet of the hoop', 'Twos in the lane, beyond 4.5 feet of the hoop', 'Twos outside the lane', 'Threes from the corners, where the line runs straight', 'Threes from above the corners'],
   RIM: 4.5, LANE: 6, FT: 13.75, SPLIT: Math.tan(Math.PI / 6),   /* feet: the rim zone's radius, half the lane's width, the free-throw line from the hoop; and the slope of the two lines */
   /* x is feet across the court (25 is the middle), y feet from the hoop toward midcourt, three whether the scorer called it a three */
   zone: function(x, y, three){
@@ -300,6 +302,13 @@ function hexRgb(h){ return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2
 function isHex(h){ return /^[0-9a-f]{6}$/i.test(h || ''); }
 function lumOf(c){ var v = c.map(function(x){ x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
 function contrast(a, b){ var x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+/* a color written by the page's stylesheet, as three numbers: '#1a2b3c' or 'rgb(26, 43, 60)'; null for anything else */
+function rgbOf(v){
+  var m = /^#([0-9a-f]{6})$/i.exec(v || ''); if (m) return hexRgb(m[1]);
+  m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(v || ''); return m ? [+m[1], +m[2], +m[3]] : null;
+}
+/* the first of a team's two colors that shows on a ground (3 to 1 unless more is asked), as six hex digits; '' when neither does */
+function showsOn(t, ground, least){ return [t.color, t.alt].filter(function(c){ return isHex(c) && contrast(hexRgb(c), ground) >= (least || 3); })[0] || ''; }
 function isDark(){ return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
 function cssVar(name, fallback){ var v = ''; try { v = getComputedStyle(DOC.documentElement).getPropertyValue(name).trim(); } catch (e) {} return v || fallback; }
 function byName(a, b){ return a.localeCompare(b, 'en', {sensitivity:'base'}); }
@@ -547,7 +556,7 @@ function renderProfile(L, T){
   var o = tally(own), d = tally(ag), og = byGroup(o.z), dg = byGroup(d.z), lg = byGroup(leagueZones(L)), lgTot = lg.reduce(function(x, z){ return x + z.a; }, 0);
   function tint(z, g, flip){ var t = zoneTint(z, g, flip); return t && t.alpha > 0.05 ? ' style="background:color-mix(in srgb,var(--' + (t.good ? 'hot' : 'cold') + ') ' + Math.round(t.alpha * 70) + '%,transparent)"' : ''; }
   el('tm-profile').innerHTML = '<table><thead><tr><th class="l">Zone</th><th>Share</th><th title="Every Division I team">D-I share</th><th>FG%</th><th title="Every Division I team, same zone">D-I FG%</th><th title="Opponents’ percentage against this team">Opp. FG%</th></tr></thead><tbody>' + MODEL.GROUPS.map(function(name, k){
-    return '<tr><td class="l">' + name + '</td><td>' + pct(og[k].a, o.n) + '</td><td class="dim">' + pct(lg[k].a, lgTot) + '</td><td' + tint(og[k], lg[k], false) + '>' + pct(og[k].m, og[k].a) + '</td><td class="dim">' + pct(lg[k].m, lg[k].a) + '</td><td' + tint(dg[k], lg[k], true) + '>' + pct(dg[k].m, dg[k].a) + '</td></tr>';
+    return '<tr><td class="l" title="' + esc(MODEL.GROUP_NOTES[k]) + '">' + name + '</td><td>' + pct(og[k].a, o.n) + '</td><td class="dim">' + pct(lg[k].a, lgTot) + '</td><td' + tint(og[k], lg[k], false) + '>' + pct(og[k].m, og[k].a) + '</td><td class="dim">' + pct(lg[k].m, lg[k].a) + '</td><td' + tint(dg[k], lg[k], true) + '>' + pct(dg[k].m, dg[k].a) + '</td></tr>';
   }).join('') + '</tbody></table>';
 }
 var PCOLS = [
@@ -644,18 +653,14 @@ function renderShots(){
     var tot = tl.n, lgTot = lg.reduce(function(a, z){ return a + z.a; }, 0), pts = 0, lgPts = 0, lgMade = 0;
     var body = MODEL.ZONES.map(function(zn, k){
       var z = tl.z[k], g = lg[k], val = zn.three ? 3 : 2, t = zoneTint(z, g, flip); pts += z.m * val; lgPts += g.m * val; lgMade += g.m;
-      return '<tr><td class="l" title="' + esc(zn.note) + '">' + zn.name + '</td><td>' + z.m + '-' + z.a + '</td><td' + (t && t.alpha > 0.05 ? ' style="background:color-mix(in srgb,var(--' + (t.good ? 'hot' : 'cold') + ') ' + Math.round(t.alpha * 70) + '%,transparent)"' : '') + '><b>' + pct(z.m, z.a) + '</b></td><td class="dim">' + pct(g.m, g.a) + '</td><td>' + pct(z.a, tot) + '</td><td class="dim">' + pct(g.a, lgTot) + '</td><td>' + (z.a ? (z.m * val / z.a).toFixed(2) : '–') + '</td></tr>';
+      return '<tr><td class="l zn" title="' + esc(zn.note) + '">' + zn.name + '</td><td>' + z.m + '-' + z.a + '</td><td' + (t && t.alpha > 0.05 ? ' style="background:color-mix(in srgb,var(--' + (t.good ? 'hot' : 'cold') + ') ' + Math.round(t.alpha * 70) + '%,transparent)"' : '') + '><b>' + pct(z.m, z.a) + '</b></td><td class="dim">' + pct(g.m, g.a) + '</td><td>' + pct(z.a, tot) + '</td><td class="dim hs">' + pct(g.a, lgTot) + '</td><td class="hs">' + (z.a ? (z.m * val / z.a).toFixed(2) : '–') + '</td></tr>';
     }).join('');
-    body += '<tr><td class="l"><b>All shots</b></td><td>' + made + '-' + tl.n + '</td><td><b>' + pct(made, tl.n) + '</b></td><td class="dim">' + pct(lgMade, lgTot) + '</td><td>' + (tot ? '100.0' : '–') + '</td><td class="dim">100.0</td><td>' + (tl.n ? (pts / tl.n).toFixed(2) : '–') + '</td></tr>';
-    el('sh-zones').innerHTML = '<table><thead><tr><th class="l">Zone</th><th>Made</th><th>FG%</th><th title="Every Division I team, same zone">D-I FG%</th><th>Share</th><th title="Every Division I team">D-I share</th><th title="Points per shot">Pts/shot</th></tr></thead><tbody>' + body + '</tbody></table>';
+    body += '<tr><td class="l"><b>All shots</b></td><td>' + made + '-' + tl.n + '</td><td><b>' + pct(made, tl.n) + '</b></td><td class="dim">' + pct(lgMade, lgTot) + '</td><td>' + (tot ? '100.0' : '–') + '</td><td class="dim hs">100.0</td><td class="hs">' + (tl.n ? (pts / tl.n).toFixed(2) : '–') + '</td></tr>';
+    el('sh-zones').innerHTML = '<table><thead><tr><th class="l">Zone</th><th>Made</th><th>FG%</th><th title="Every Division I team, same zone">D-I FG%</th><th>Share</th><th class="hs" title="Every Division I team">D-I share</th><th class="hs" title="Points per shot">Pts/shot</th></tr></thead><tbody>' + body + '</tbody></table>';
     var better = flip ? 'red where opponents shoot below the Division I percentage from there, blue where they shoot above it' : 'red above the Division I percentage from there, blue below';
     el('sh-note').textContent = 'Division I takes ' + (lgTot ? (lgPts / lgTot).toFixed(2) : '–') + ' points from an average shot. A zone is colored once it has five attempts: ' + better + '. Red is always the better side for the team on show. Left and right are as the chart is drawn. Locations are the scorer’s, to the nearest foot; whether a shot is a three is the scorer’s call, not the location’s.' +
       (tl.far ? ' ' + tl.far + ' shot' + (tl.far === 1 ? '' : 's') + ' from beyond half court ' + (tl.far === 1 ? 'is' : 'are') + ' counted and not drawn.' : '');
     var map = !player;   /* a whole team's shots are drawn as how many came from each square foot; one player's, shot by shot */
-    el('sh-legend').innerHTML = S.view === 'zones'
-      ? '<span><i class="sw" style="background:var(--hot)"></i>' + (flip ? 'opponents below the Division I percentage' : 'above the Division I percentage') + '</span><span><i class="sw" style="background:var(--cold)"></i>' + (flip ? 'above it' : 'below') + '</span><span>in each zone: the percentage made, and its share of the shots</span>'
-      : map ? '<span><i class="dotk made" style="width:6px;height:6px"></i><i class="dotk made" style="width:13px;height:13px"></i>a larger, darker dot is more shots from that square foot</span><span>made and missed are counted in Zones</span>'
-            : '<span><i class="dotk made"></i>made</span><span><i class="dotk"></i>missed</span><span>each shot is moved a little within its square foot so that shots from one spot can be told apart</span>';
     S.last = {shots:shots, tl:tl, lg:lg, team:me, flip:flip, map:map};
     drawChart(S.last);
     el('court').setAttribute('aria-label', 'Shot chart: ' + el('sh-name').textContent + ', ' + L.label + ', ' + tl.n + ' shots, ' + pct(made, tl.n) + ' percent made');
@@ -664,7 +669,8 @@ function renderShots(){
 }
 /* The half court as it is marked: baseline at the bottom, the half-court line and half the center circle at the top, the lane with
    its blocks, the free-throw semicircle, the restricted arc, the backboard and rim, and the three-point line. The zones are tinted
-   under the lines, so the court reads as a court first. `last` is what renderShots worked out. */
+   under the lines, so the court reads as a court first. `last` is what renderShots worked out. The key under the chart is written
+   here too, from the marks as they are drawn: their color, their sizes, and whether every zone had room for its share. */
 function drawChart(last){
   var shots = last.shots, tl = last.tl, lg = last.lg, flip = last.flip;
   var cv = el('court'), wrap = el('court-wrap'), M = 1.2, W = Math.max(280, Math.min((wrap.clientWidth || 628) - 28, 620)), SC = W / (50 + 2 * M), H = Math.round((DEPTH + 2 * M) * SC);
@@ -691,7 +697,7 @@ function drawChart(last){
     if (t && t.alpha > 0.02){ ctx.globalAlpha = t.alpha; ctx.fillStyle = t.good ? hot : cold; shape(); ctx.fill(); }
     ctx.globalAlpha = 1;
   }
-  var zones = S.view === 'zones';
+  var zones = S.view === 'zones', key2 = el('sh-legend');
   ctx.fillStyle = court; ctx.fillRect(p[0], p[1], q[0] - p[0], q[1] - p[1]);
   ctx.save(); ctx.beginPath(); ctx.rect(p[0], p[1], q[0] - p[0], q[1] - p[1]); ctx.clip();
   if (zones){
@@ -722,34 +728,53 @@ function drawChart(last){
     ctx.save(); ctx.beginPath(); ctx.rect(p[0], p[1], q[0] - p[0], q[1] - p[1]); ctx.clip();
     ctx.globalAlpha = 0.7; ctx.lineWidth = Math.max(1, SC * 0.09); ctx.setLineDash([SC * 0.35, SC * 0.6]);
     var t0 = MODEL.LANE / RX; seg(25 - t0 * RX, HOOP + t0 * RY, 25 - FAR * RX, HOOP + FAR * RY); seg(25 + t0 * RX, HOOP + t0 * RY, 25 + FAR * RX, HOOP + FAR * RY);
+    disc(25, HOOP, MODEL.RIM); ctx.stroke();   /* and the rim's zone, which has no line of the court's to mark it when it is tinted like the paint around it */
     ctx.restore();
-    /* in each zone, the percentage made and the zone's share of the shots; a narrow chart has room for the percentage alone in the
-       corners and at the rim */
-    var tight = SC < 8.5, big = Math.max(12, Math.round(SC * 1.7)), small = Math.max(10, Math.round(SC * 1.12));
-    var label = function(k, x, y, turn, alone){
-      var z = tl.z[k], at = P(x, y); ctx.save(); ctx.translate(at[0], at[1]); if (turn) ctx.rotate(turn); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = ink; ctx.font = '700 ' + big + 'px "Source Sans 3", system-ui, sans-serif'; ctx.fillText(z.a ? Math.round(100 * z.m / z.a) + '%' : '–', 0, alone || turn ? 0 : -small * 0.55);
-      if (!alone){ ctx.font = '600 ' + small + 'px "Source Sans 3", system-ui, sans-serif'; ctx.fillText(tl.n ? Math.round(100 * z.a / tl.n) + '% of shots' : 'no shots', 0, turn ? big * 0.95 : big * 0.55); }
+    /* In each zone, the percentage made and the zone's share of the shots. A narrow chart has room for the percentage alone in the
+       corners and at the rim; elsewhere the share is measured, in whatever typeface the browser has, and left out if it would run
+       over the edge of its zone (`room`, in feet across at the share's line). */
+    var tight = SC < 8.5, big = Math.max(12, Math.round(SC * 1.7)), small = Math.max(10, Math.round(SC * 1.12)), lone = 0;
+    var words = isDark() ? '#FFFFFF' : ink;   /* on a dark page the ink is a little short of white, and the small line on the strongest tint needs all of it */
+    var label = function(k, x, y, turn, alone, room){
+      var z = tl.z[k], at = P(x, y), share = tl.n ? Math.round(100 * z.a / tl.n) + '% of shots' : 'no shots', face = 'px "Source Sans 3", system-ui, sans-serif', wd;
+      if (!alone && room){ ctx.font = '600 ' + small + face; wd = ctx.measureText(share); if (wd && wd.width + 6 > room * SC) alone = true; }
+      if (alone) lone++;
+      ctx.save(); ctx.translate(at[0], at[1]); if (turn) ctx.rotate(turn); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = words; ctx.font = '700 ' + big + face; ctx.fillText(z.a ? Math.round(100 * z.m / z.a) + '%' : '–', 0, alone || turn ? 0 : -small * 0.55);
+      if (!alone){ ctx.font = '600 ' + small + face; ctx.fillText(share, 0, turn ? big * 0.95 : big * 0.55); }
       ctx.restore();
     };
-    label(0, 25, HOOP + (tight ? 2.3 : 2.6), 0, tight); label(1, 25, 14.7);
-    label(2, 10.6, 12); label(3, 25, 22.3); label(4, 39.4, 12);
+    var edge = (big * 0.55 - small * 0.5) / SC;   /* the upper edge of a share line, in feet below its label's place */
+    /* above the break, left and right: the zone is widest where the split line meets the arc, so a narrow chart puts the label lower */
+    var ax = tight ? 6.4 : 7.4, ay = tight ? 26.6 : 28.5, aroom = 2 * Math.min(ax, 25 - MODEL.SPLIT * (ay - edge - HOOP) - ax);
+    var my = tight ? 21.9 : 22.3, mroom = 2 * Math.sqrt(Math.max(0, 36 - Math.pow(my - edge - 19, 2)));   /* mid-range, middle: inside the free-throw semicircle */
+    label(0, 25, HOOP + (tight ? 2.3 : 2.6), 0, tight); label(1, 25, 14.7, 0, false, 2 * MODEL.LANE);
+    label(2, 10.6, 12, 0, false, 13); label(3, 25, my, 0, false, mroom); label(4, 39.4, 12, 0, false, 13);
     label(5, CX * (tight ? 0.5 : 0.34), JY * 0.5, -Math.PI / 2, tight); label(6, 50 - CX * (tight ? 0.5 : 0.34), JY * 0.5, Math.PI / 2, tight);
-    label(7, 7.4, 28.5); label(8, 25, 35); label(9, 42.6, 28.5);
+    label(7, ax, ay, 0, false, aroom); label(8, 25, 35); label(9, 50 - ax, ay, 0, false, aroom);
+    key2.innerHTML = '<span><i class="sw" style="background:var(--hot)"></i>' + (flip ? 'opponents below the Division I percentage' : 'above the Division I percentage') + '</span><span><i class="sw" style="background:var(--cold)"></i>' + (flip ? 'above it' : 'below') + '</span>' +
+      '<span>in each zone: the percentage made, and ' + (lone ? 'where there is room ' : '') + 'its share of the shots</span>';
     return;
   }
-  /* the team's own color for the marks where it shows on the court, its second color where the first does not, the ink otherwise */
-  var floor = isHex(court.replace('#', '')) ? hexRgb(court.replace('#', '')) : [251, 252, 254];
-  var mark = [last.team.color, last.team.alt].filter(function(c){ return isHex(c) && contrast(hexRgb(c), floor) >= 3; })[0]; mark = mark ? '#' + mark : ink;
+  /* The marks of a shot map: the team's own color where it shows on the court, its second color where the first does not, the ink
+     otherwise. A whole team's map is drawn faint where shots are few, so it asks more of the color (4.5 to 1); opponents are many
+     teams, and get the ink. */
+  var floor = rgbOf(court) || [251, 252, 254], mark = last.flip ? '' : showsOn(last.team, floor, last.map ? 4.5 : 3); mark = mark ? '#' + mark : ink;
   if (last.map){
-    /* how many shots came from each square foot: the dot grows and darkens with the count */
-    var cells = {}; shots.forEach(function(s){ if (s[1] + HOOP <= DEPTH){ var k = s[0] + ',' + s[1]; cells[k] = (cells[k] || 0) + 1; } });
+    /* How many shots came from each square foot. The dot's area grows with the count and it is drawn more strongly, both measured
+       against the busiest square foot, so the picture keeps its range in March as in November; with few shots, 8 stands in for
+       the busiest, so that single shots stay small. The key shows the two ends with their counts. */
+    var cells = {}, most = 0; shots.forEach(function(s){ if (s[1] + HOOP <= DEPTH){ var k = s[0] + ',' + s[1]; cells[k] = (cells[k] || 0) + 1; if (cells[k] > most) most = cells[k]; } });
+    var top = Math.max(8, most), rad = function(n){ return Math.max(1.3, (0.16 + 0.44 * Math.sqrt(n / top)) * SC); }, strength = function(n){ return 0.5 + 0.5 * Math.sqrt(n / top); };
+    var dotKey = function(n){ return '<i class="dotk" style="border:0;vertical-align:middle;width:' + (2 * rad(n)).toFixed(1) + 'px;height:' + (2 * rad(n)).toFixed(1) + 'px;background:' + mark + ';opacity:' + strength(n).toFixed(2) + '"></i>'; };
+    key2.innerHTML = !most ? '<span>no shots</span>' : '<span>' + dotKey(1) + '1 shot from a square foot</span>' + (most > 1 ? '<span>' + dotKey(most) + most + ', the most</span>' : '') + '<span>made and missed are counted in Zones</span>';
     ctx.fillStyle = mark;
     Object.keys(cells).forEach(function(k){
       var n = cells[k], xy = k.split(','), at = P(+xy[0], Math.max(0, +xy[1] + HOOP));
-      ctx.globalAlpha = 0.3 + 0.65 * Math.min(1, n / 12); ctx.beginPath(); ctx.arc(at[0], at[1], Math.max(1.2, Math.min(0.6, 0.13 + 0.14 * Math.sqrt(n)) * SC), 0, 2 * Math.PI); ctx.fill();
+      ctx.globalAlpha = strength(n); ctx.beginPath(); ctx.arc(at[0], at[1], rad(n), 0, 2 * Math.PI); ctx.fill();
     });
   } else {
+    key2.innerHTML = '<span><i class="dotk" style="background:' + mark + ';border-color:' + mark + '"></i>made</span><span><i class="dotk" style="border-color:var(--muted)"></i>missed</span><span>each shot is moved a little within its square foot so that shots from one spot can be told apart</span>';
     var r = Math.max(2.4, SC * 0.38);
     ctx.lineWidth = Math.max(1, r * 0.4); ctx.setLineDash([]);
     [0, 1].forEach(function(madePass){   /* the misses first, so that a make is never hidden under one */
