@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>College Basketball Dashboard: Division I Ratings, Teams and Shot Charts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* The same look as the NBA dashboard: its tokens, its two typefaces, flat panels with a 4 px radius, gold for the active tab, the
+   reader's team and first place. */
+:root{
+  --bg:#F2F4F7; --surface:#FFFFFF; --ink:#0F1B33; --muted:#5A6880; --rule:#D5DBE5;
+  --court:#FBFCFE; --cline:#7A8AA3; --cold:#2B63B9; --hot:#D9431E;
+  --focus:#2B63B9; --chip:#E7EBF1; --gold:#E0A526; --gold-ink:#3A2A05;
+  --mast:#0F1B33; --mast-ink:#F6F7FA; --mast-muted:#A9B4C9; --mast-rule:#2A3858;
+  --win:#1F7A4D; --loss:#B3372B;
+  --head:'Big Shoulders Display','Arial Narrow',Impact,sans-serif;
+  --body:'Source Sans 3','Source Sans Pro',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0B1222; --surface:#141D33; --ink:#E9EDF5; --muted:#94A0B8; --rule:#27324A;
+    --court:#182238; --cline:#6F82A1; --cold:#6AA6F0; --hot:#FF7A52;
+    --focus:#8DBDF7; --chip:#1D2840; --gold:#F3BE45; --gold-ink:#1A1400;
+    --mast:#0B1222; --mast-ink:#F6F7FA; --mast-muted:#94A0B8; --mast-rule:#27324A;
+    --win:#5FC98F; --loss:#FF8A7A; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+.app{max-width:1180px;margin:0 auto;padding:22px 18px 48px}
+[hidden]{display:none !important}
+.lede{margin:0 0 16px;color:var(--muted);max-width:72ch;font-size:17px}
+.smn{margin:8px 0;font-size:13px;color:var(--muted)}
+h2{font:800 28px/1 var(--head);margin:0 0 10px;letter-spacing:.01em}
+h3{font:700 20px/1 var(--head);margin:0 0 8px;letter-spacing:.01em}
+
+/* the masthead, with the half court the charts use drawn behind the name */
+.mast{background:var(--mast);color:var(--mast-ink);border-bottom:1px solid var(--mast-rule);position:relative;overflow:hidden}
+.mast-in{max-width:1180px;margin:0 auto;padding:22px 18px 0;position:relative}
+.mast-court{position:absolute;right:16px;bottom:0;height:calc(100% - 6px);width:auto;aspect-ratio:50/31;color:var(--mast-ink);opacity:.26;pointer-events:none}
+.mast-court *{fill:none;stroke:currentColor;stroke-width:.28;stroke-linejoin:round}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;position:relative}
+.brand h1{font:800 clamp(36px,5vw,56px)/.9 var(--head);margin:0;color:var(--mast-ink);letter-spacing:.01em}
+.brand p{margin:0;color:var(--mast-muted);font-size:15px}
+.mast-search{margin-left:auto;align-self:center;background:var(--mast);border:1px solid var(--mast-rule);border-radius:4px;padding:5px 10px}   /* a field of the band's own color, so the court behind does not run through the words */
+.mast-search:focus-within{border-color:var(--gold)}
+.mast-search.miss{border-color:var(--loss)}
+.mast .mast-search input[type=search]{width:190px;height:auto;background:transparent;border:0;border-radius:0;color:var(--mast-ink);font:500 14px var(--body);padding:3px 0;outline:none;-webkit-appearance:none;appearance:none}
+.mast .mast-search input[type=search]::placeholder{color:var(--mast-muted);opacity:.9}
+.tabs{display:flex;flex-wrap:wrap;gap:0 2px;margin:18px 0 0;position:relative}
+.tabs button{font:700 17px var(--head);letter-spacing:.02em;padding:10px 12px 11px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mast-muted);cursor:pointer;margin-bottom:-1px;white-space:nowrap}
+.tabs button:hover{color:var(--mast-ink)}
+.tabs button[aria-selected="true"]{color:var(--mast-ink);border-bottom-color:var(--gold)}
+.tabs button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;border-radius:2px}
+@media (max-width:720px){.mast-in{padding-top:16px}.mast-court{display:none}.mast-search{margin-left:0;width:100%}.mast .mast-search input[type=search]{width:100%}}
+
+.notice{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--gold);border-radius:4px;padding:10px 14px;margin:0 0 16px;font-size:15px}
+.controls{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end;background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:14px 16px;margin-bottom:16px}
+.field{flex:0 1 210px;min-width:0}.field.wide{flex:1 1 260px}
+.field label,.seg legend{display:block;font-size:13px;font-weight:500;color:var(--muted);margin:0 0 5px;padding:0}
+.seg{border:0;margin:0;padding:0;min-width:0}
+select,input[type=search]{font:500 16px var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:4px;height:42px;padding:0 10px;min-width:0;width:100%}
+select{cursor:pointer}
+select:focus-visible,input:focus-visible,button:focus-visible,[tabindex]:focus-visible,.segbtns input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
+.segbtns{display:inline-flex;max-width:100%;border:1px solid var(--rule);border-radius:4px;overflow:hidden;background:var(--surface)}
+.segbtns label{margin:0;position:relative;cursor:pointer}
+.segbtns input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.segbtns span{display:block;padding:0 12px;height:40px;line-height:40px;font-size:15px;font-weight:500;color:var(--muted);white-space:nowrap}
+.segbtns label+label span{border-left:1px solid var(--rule)}
+.segbtns input:checked+span{background:var(--ink);color:var(--surface)}
+.btn{font:600 15px var(--body);height:42px;padding:0 14px;border:1px solid var(--rule);border-radius:4px;background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.on{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:4px;margin-bottom:16px}
+.card.pad{padding:16px}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+th{font-weight:600;color:var(--muted);font-size:13px;vertical-align:bottom}
+th.l,td.l{text-align:left}
+td.rk{color:var(--muted);width:1%}
+td.wrap{white-space:normal;min-width:120px}
+th.grp{text-align:center;border-bottom:0;padding-bottom:0;color:var(--ink)}
+.sortbtn{font:600 13px var(--body);color:var(--muted);background:none;border:0;padding:2px 0;cursor:pointer;white-space:nowrap}
+.sortbtn:hover,.sortbtn.on{color:var(--ink)}
+tr.fav td{background:color-mix(in srgb,var(--gold) 18%,transparent)}
+td.b{font-weight:700}
+.tm{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+[data-team],[data-pid]{cursor:pointer;text-underline-offset:3px}
+[data-team]:hover .tn,[data-pid]:hover{text-decoration:underline}
+.ap{font:700 11px/1 var(--body);color:var(--muted)}
+.tlogo{object-fit:contain;vertical-align:middle;flex:none}
+.scbar{display:inline-block;width:4px;height:18px;border-radius:2px;flex:none;vertical-align:middle}
+.dim{color:var(--muted)}
+.opp{display:flex;align-items:center;gap:7px}
+.sub{font-size:12.5px;color:var(--muted);white-space:normal;margin-top:3px}
+.sub .tag{margin:0 6px 0 0}
+.opp .tag{margin:0 0 0 2px}
+td.res{white-space:normal}
+.nb{white-space:nowrap}
+th.wrap{white-space:normal}
+.ph{display:none}
+td.opc{width:1%}
+@media (max-width:640px){.hs,.dk{display:none}.ph{display:block}td.opc{width:auto}th,td{padding-left:6px;padding-right:6px}}
+.mast-miss{flex-basis:100%;text-align:right;font-size:13px;color:var(--mast-ink);margin:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--muted);background:var(--chip);border-radius:3px;padding:1px 6px;margin-left:6px}
+.w{color:var(--win);font-weight:700}.lo{color:var(--loss);font-weight:700}
+
+/* a band in the team's colors (UI.band dresses it): the logo pale behind, the player's photo standing on the bottom edge */
+.band{position:relative;overflow:hidden;display:flex;align-items:center;min-height:128px;padding:18px 18px 16px;border-radius:3px 3px 0 0;background:var(--tb,var(--mast));color:#fff;border-bottom:4px solid var(--ta,var(--gold))}
+.band.has-photo{min-height:156px;padding-right:236px}
+.band-t{position:relative;min-width:0}
+.band h2{font:800 clamp(32px,4.6vw,52px)/.95 var(--head);margin:0;color:#fff}
+.band p{margin:9px 0 0;color:var(--tm,rgba(255,255,255,.8))}
+.band .pshot{position:absolute;right:10px;bottom:0;height:calc(100% - 8px);max-height:172px;width:auto;pointer-events:none}
+.wmark{position:absolute;right:96px;top:50%;height:156%;width:auto;aspect-ratio:1/1;transform:translateY(-50%);filter:grayscale(1) brightness(1.5);mix-blend-mode:screen;opacity:.15;pointer-events:none}
+.band:not(.has-photo) .wmark{right:-20px}
+@media (max-width:640px){.band.has-photo{min-height:120px;padding-right:150px}.band .pshot{right:2px;max-height:116px}.wmark{right:20px;opacity:.09}}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0}
+.tile{padding:14px 16px;border-right:1px solid var(--rule);border-top:1px solid var(--rule);margin-top:-1px}
+.tile b{display:block;font:800 34px/1 var(--head);letter-spacing:.01em}
+.tile span{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.tile i{display:block;font-style:normal;font-size:13px;font-weight:600;margin-top:2px}
+.tile i.first{color:var(--gold-ink);background:var(--gold);display:inline-block;padding:0 6px;border-radius:3px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px;align-items:stretch}
+.stage{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:0 16px;align-items:start}
+#sh-zones th,#sh-zones td,#tm-profile th,#tm-profile td{padding-left:7px;padding-right:7px}
+@media (max-width:900px){.two,.stage{grid-template-columns:minmax(0,1fr)}}
+.courtwrap{padding:14px 14px 10px}
+#court{display:block;margin:0 auto;max-width:100%;border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--muted);margin-top:10px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:5px;border:1px solid var(--rule)}
+.dotk{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:5px;border:1.5px solid var(--ink)}
+.dotk.made{background:var(--ink)}
+ul.about{padding-left:20px;max-width:80ch}ul.about li{margin:7px 0}
+.aboutsec p{max-width:80ch}
+.aboutsec h2{margin-top:22px}.aboutsec h2:first-child{margin-top:0}
+.load{padding:22px 16px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="mast">
+  <div class="mast-in">
+    <svg class="mast-court" viewBox="0 0 50 31" aria-hidden="true"><path d="M0 0V31H50V0"/><rect x="19" y="12" width="12" height="19"/><circle cx="25" cy="12" r="6"/><path d="M3.344 31V21.12A22.146 22.146 0 0 1 46.656 21.12V31"/><circle cx="25" cy="25.75" r=".75"/><path d="M22 27H28"/></svg>
+    <div class="brand">
+      <h1>College Basketball</h1>
+      <p id="mast-sub"></p>
+      <label class="mast-search"><input type="search" id="mast-q" list="teamlist" placeholder="Find a team" autocomplete="off" aria-label="Find a team"></label>
+      <datalist id="teamlist"></datalist>
+      <p class="mast-miss" id="mast-miss" role="status" hidden></p>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" id="tab-ratings" data-tab="ratings" aria-selected="true">Ratings</button>
+      <button role="tab" id="tab-team" data-tab="team" aria-selected="false">Team</button>
+      <button role="tab" id="tab-shots" data-tab="shots" aria-selected="false">Shot Charts</button>
+      <button role="tab" id="tab-about" data-tab="about" aria-selected="false">About</button>
+    </nav>
+  </div>
+</header>
+<main class="app">
+  <div id="notice" class="notice" hidden></div>
+  <div id="loadnote" class="notice" hidden></div>
+
+  <section id="view-ratings" role="tabpanel" aria-labelledby="tab-ratings">
+    <p class="lede" id="rt-lede"></p>
+    <div class="controls">
+      <div class="field"><label for="rt-season">Season</label><select id="rt-season" data-season-menu></select></div>
+      <div class="field wide"><label for="rt-conf">Conference</label><select id="rt-conf"></select></div>
+      <div class="field"><label for="rt-q">Filter by name</label><input type="search" id="rt-q" placeholder="Team" autocomplete="off"></div>
+      <fieldset class="seg"><legend>Columns</legend><div class="segbtns">
+        <label><input type="radio" name="rt-cols" value="ratings" checked><span>Ratings</span></label>
+        <label><input type="radio" name="rt-cols" value="factors"><span>Four factors</span></label>
+      </div></fieldset>
+    </div>
+    <div class="card"><div class="tscroll"><table id="rt-table" aria-describedby="rt-note"></table></div></div>
+    <p class="smn" id="rt-note"></p>
+  </section>
+
+  <section id="view-team" role="tabpanel" aria-labelledby="tab-team" hidden>
+    <div class="controls">
+      <div class="field wide"><label for="tm-team">Team</label><select id="tm-team" data-team-menu></select></div>
+      <div class="field"><label for="tm-season">Season</label><select id="tm-season" data-season-menu></select></div>
+      <button type="button" class="btn" id="tm-fav" aria-pressed="false"></button>
+      <button type="button" class="btn" id="tm-shots">Shot chart</button>
+    </div>
+    <div id="tm-swap" class="notice" hidden></div>
+    <div class="card">
+      <div class="band" id="tm-band"><div class="band-t"><h2 id="tm-name">&nbsp;</h2><p id="tm-meta">&nbsp;</p></div></div>
+      <div class="tiles" id="tm-tiles"></div>
+    </div>
+    <div class="two">
+      <div class="card pad"><h3>Four factors</h3><div class="tscroll" id="tm-factors"></div><p class="smn">Games between two Division I teams. Shooting is effective field-goal percentage (a three counts as one and a half makes); turnovers are per 100 possessions; offensive rebounding is the share of a team&rsquo;s own misses it rebounds; the free-throw rate is attempts per 100 field-goal attempts. Red is better than the Division I average, blue worse.</p></div>
+      <div class="card pad"><h3>Shot profile</h3><div class="tscroll" id="tm-profile"><p class="load">Loading the shots&hellip;</p></div><p class="smn">Where this team&rsquo;s shots come from and how they fall, beside every Division I team&rsquo;s, and how opponents shoot from the same places against it. Red is better than the Division I percentage, blue worse.</p></div>
+    </div>
+    <div class="card pad"><h3>Players</h3><div class="tscroll" id="tm-players"><p class="load">Loading the players&hellip;</p></div><p class="smn">Per game, all games played. A name opens that player&rsquo;s shot chart.</p></div>
+    <div class="card pad"><h3>Schedule and results</h3><div class="tscroll" id="tm-sched"><p class="load">Loading the schedule&hellip;</p></div><p class="smn" id="tm-sched-note"></p></div>
+  </section>
+
+  <section id="view-shots" role="tabpanel" aria-labelledby="tab-shots" hidden>
+    <div class="controls">
+      <div class="field wide"><label for="sh-team">Team</label><select id="sh-team" data-team-menu></select></div>
+      <div class="field wide"><label for="sh-who">Shots by</label><select id="sh-who"></select></div>
+      <div class="field"><label for="sh-season">Season</label><select id="sh-season" data-season-menu></select></div>
+      <fieldset class="seg"><legend>Show</legend><div class="segbtns">
+        <label><input type="radio" name="sh-view" value="zones" checked><span>Zones</span></label>
+        <label><input type="radio" name="sh-view" value="shots"><span>Every shot</span></label>
+      </div></fieldset>
+    </div>
+    <div id="sh-swap" class="notice" hidden></div>
+    <div class="stage">
+      <div class="card">
+        <div class="band" id="sh-band"><div class="band-t"><h2 id="sh-name">&nbsp;</h2><p id="sh-meta">&nbsp;</p></div></div>
+        <div class="courtwrap" id="court-wrap"><canvas id="court" width="600" height="440" role="img" aria-label="Shot chart"></canvas><div class="legend" id="sh-legend"></div></div>
+      </div>
+      <div class="card pad"><h3>By zone</h3><div class="tscroll" id="sh-zones"><p class="load">Loading the shots&hellip;</p></div><p class="smn" id="sh-note"></p></div>
+    </div>
+  </section>
+
+  <section id="view-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+    <div class="card pad aboutsec" id="about-body"></div>
+  </section>
+</main>
+
+<script>const DATA = /*DATA*/;</script>
+<script>
+/*MODEL-START*/
+/* The arithmetic the page does on the numbers the build hands it. ratings.py is the Python mirror of predict(), and
+   check_ratings.py runs both on the same matchups: the two must agree. zone() has no mirror: the page is its only implementation,
+   for a team's shots and for the Division I averages alike. */
+var MODEL = {
+  erf: function(x){   /* Abramowitz and Stegun 7.1.26, good to 1.5e-7 */
+    var s = x < 0 ? -1 : 1, a = Math.abs(x), t = 1 / (1 + 0.3275911 * a);
+    return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a));
+  },
+  /* a's expected margin over b in a 40-minute game, its chance to win, and the possessions; site is where a plays: 'H', 'A' or 'N'.
+     A team the ratings do not know (null) is an average team. */
+  predict: function(model, a, b, site){
+    var z = {off:0, def:0, pace:0}; a = a || z; b = b || z;
+    var poss = model.pace + a.pace + b.pace, edge = site === 'H' ? 2 * model.home : site === 'A' ? -2 * model.home : 0;
+    var margin = poss / 100 * ((a.off + a.def) - (b.off + b.def) + edge);
+    return {margin: margin, win: 0.5 * (1 + MODEL.erf(margin / (model.sigma * Math.SQRT2))), poss: poss};
+  },
+  ZONES: ['At the rim', 'Short two', 'Mid-range', 'Corner three', 'Above the break'],
+  ZONE_NOTE: ['Twos within 4.5 feet of the hoop', 'Twos from beyond 4.5 feet to just inside 10', 'Twos from 10 feet out', 'Threes from where the line runs straight along the sideline', 'Every other three'],
+  /* x is feet across the court (25 is the middle), y feet from the hoop toward midcourt, three whether the scorer called it a three */
+  zone: function(x, y, three){
+    if (three) return y <= 4 ? 3 : 4;
+    var d = Math.sqrt((x - 25) * (x - 25) + y * y);
+    return d <= 4.5 ? 0 : d < 10 ? 1 : 2;
+  }
+};
+/*MODEL-END*/
+</script>
+<script>
+(function(){
+'use strict';
+var META = DATA.meta, DOC = document;
+function el(id){ return DOC.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]; }); }
+function ord(n){ var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function fmtDay(d){ return d ? MONTHS[+d.slice(5, 7) - 1] + ' ' + (+d.slice(8, 10)) : ''; }
+function fmtDayY(d){ return d ? fmtDay(d) + ', ' + d.slice(0, 4) : ''; }
+function num(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function fix1(v){ return isFinite(v) ? (Math.abs(v) < 0.05 ? '0.0' : v.toFixed(1)) : '–'; }
+function signed1(v){ return isFinite(v) ? (Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '') + v.toFixed(1)) : '–'; }
+function chance(p){ var v = Math.round(100 * p); return v < 1 ? '&lt;1%' : v > 99 ? '&gt;99%' : v + '%'; }   /* as HTML: never a flat 0% or 100% */
+function plain(s){ return String(s || '').toLowerCase().replace(/[‘’'`.]/g, '').replace(/\s+/g, ' ').trim(); }   /* a name as someone would type it: no capitals, apostrophes or full stops */
+function pct(n, d){ return d > 0 ? (100 * n / d).toFixed(1) : '–'; }
+function hexRgb(h){ return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+function isHex(h){ return /^[0-9a-f]{6}$/i.test(h || ''); }
+function lumOf(c){ var v = c.map(function(x){ x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+function contrast(a, b){ var x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+function isDark(){ return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+function cssVar(name, fallback){ var v = ''; try { v = getComputedStyle(DOC.documentElement).getPropertyValue(name).trim(); } catch (e) {} return v || fallback; }
+function byName(a, b){ return a.localeCompare(b, 'en', {sensitivity:'base'}); }
+function each(sel, fn){ Array.prototype.forEach.call(DOC.querySelectorAll(sel), fn); }
+
+/* ---------- the data: the season in progress is in the page, everything else is a file fetched when asked for ---------- */
+var STORE = {league:{}, team:{}, pending:{}};
+function indexLeague(L){
+  L.byId = {};
+  L.teams.forEach(function(t){ L.byId[t.id] = t; t.net = Math.round((t.off + t.def) * 100) / 100; });
+  /* the place by net rating; teams with the same rating share a place, here and wherever a place is printed */
+  L.teams.slice().sort(function(a, b){ return b.net - a.net || byName(a.short, b.short); }).forEach(function(t, i, all){ t.rank = i && all[i - 1].net === t.net ? all[i - 1].rank : i + 1; });
+  L._stat = {}; L._rank = {};
+  return L;
+}
+STORE.league[META.current] = indexLeague(DATA.league);
+function getJSON(url){ return fetch(url).then(function(r){ if (!r.ok) throw new Error(url + ' (' + r.status + ')'); return r.json(); }); }
+function once(key, make){ if (!STORE.pending[key]) STORE.pending[key] = make().catch(function(e){ delete STORE.pending[key]; throw e; }); return STORE.pending[key]; }
+function loadLeague(y){ return STORE.league[y] ? Promise.resolve(STORE.league[y]) : once('L' + y, function(){ return getJSON('data/' + y + '/league.json').then(function(L){ return STORE.league[y] = indexLeague(L); }); }); }
+function loadTeam(y, id){ var k = y + '/' + id; return STORE.team[k] ? Promise.resolve(STORE.team[k]) : once('T' + k, function(){ return getJSON('data/' + y + '/team-' + id + '.json').then(function(T){ return STORE.team[k] = T; }); }); }
+function loadFailed(box, e){ box.innerHTML = '<p class="load">This part could not be loaded (' + esc(e && e.message || e) + '). The page keeps each team in a file of its own, so it has to be opened from a web address, not from a saved copy.</p>'; }
+
+/* ---------- the columns of the ratings table ---------- */
+/* v: the value; d: +1 when higher is better, -1 when lower is, 0 when neither; f: how it is written */
+var COLS = {
+  net:  {l:'Net rating', t:'Points per 100 possessions better than an average Division I team: offense and defense together', v:function(t){ return t.net; }, d:1, f:signed1},
+  off:  {l:'Offense', t:'Points scored per 100 possessions against an average Division I defense', v:function(t, L){ return L.model.avg + t.off; }, d:1, f:fix1},
+  def:  {l:'Defense', t:'Points allowed per 100 possessions to an average Division I offense (lower is better)', v:function(t, L){ return L.model.avg - t.def; }, d:-1, f:fix1},
+  pace: {l:'Pace', t:'Possessions per 40 minutes against a team of average pace', v:function(t, L){ return L.model.pace + t.pace; }, d:0, f:fix1},
+  sos:  {l:'Schedule', t:'The average net rating of the Division I opponents played', v:function(t){ return t.sos == null ? NaN : t.sos; }, d:0, f:signed1},
+  efg:  {l:'Shooting', t:'Effective field-goal percentage', v:function(t){ return t.f ? t.f[0] : NaN; }, d:1, f:fix1},
+  tov:  {l:'Turnovers', t:'Turnovers per 100 possessions (lower is better)', v:function(t){ return t.f ? t.f[1] : NaN; }, d:-1, f:fix1},
+  orb:  {l:'Off. boards', t:'Share of its own misses rebounded', v:function(t){ return t.f ? t.f[2] : NaN; }, d:1, f:fix1},
+  ftr:  {l:'FT rate', t:'Free-throw attempts per 100 field-goal attempts', v:function(t){ return t.f ? t.f[3] : NaN; }, d:1, f:fix1},
+  defg: {l:'Shooting', t:'Opponents’ effective field-goal percentage (lower is better)', v:function(t){ return t.f ? t.f[4] : NaN; }, d:-1, f:fix1},
+  dtov: {l:'Turnovers', t:'Opponents’ turnovers per 100 possessions (higher is better)', v:function(t){ return t.f ? t.f[5] : NaN; }, d:1, f:fix1},
+  dorb: {l:'Off. boards', t:'Share of their own misses opponents rebounded (lower is better)', v:function(t){ return t.f ? t.f[6] : NaN; }, d:-1, f:fix1},
+  dftr: {l:'FT rate', t:'Opponents’ free-throw attempts per 100 field-goal attempts (lower is better)', v:function(t){ return t.f ? t.f[7] : NaN; }, d:-1, f:fix1}
+};
+var SETS = {ratings:['net', 'off', 'def', 'pace', 'sos'], factors:['efg', 'tov', 'orb', 'ftr', 'defg', 'dtov', 'dorb', 'dftr']};
+function colStat(L, k){   /* mean and spread of a column over every Division I team */
+  if (L._stat[k]) return L._stat[k];
+  var v = L.teams.map(function(t){ return COLS[k].v(t, L); }).filter(isFinite), n = v.length || 1, m = v.reduce(function(a, b){ return a + b; }, 0) / n;
+  var sd = Math.sqrt(v.reduce(function(a, b){ return a + (b - m) * (b - m); }, 0) / n) || 1;
+  return L._stat[k] = {mean:m, sd:sd, n:v.length};
+}
+function colRank(L, k){   /* team id -> place, 1 for the best (the highest where neither end is better); ties share a place */
+  if (L._rank[k]) return L._rank[k];
+  var d = COLS[k].d || 1, rows = L.teams.map(function(t){ return [t.id, COLS[k].v(t, L)]; }).filter(function(r){ return isFinite(r[1]); }).sort(function(a, b){ return d * (b[1] - a[1]); }), out = {};
+  rows.forEach(function(r, i){ out[r[0]] = i && rows[i - 1][1] === r[1] ? out[rows[i - 1][0]] : i + 1; });
+  return L._rank[k] = out;
+}
+function heat(L, k, v){
+  if (!isFinite(v)) return '';
+  var st = colStat(L, k), z = (v - st.mean) / st.sd, a = Math.min(Math.abs(z) / 2.5, 1) * 44, good = (COLS[k].d < 0 ? -z : z) > 0;
+  return a < 4 ? '' : ' style="background:color-mix(in srgb,var(--' + (good ? 'hot' : 'cold') + ') ' + a.toFixed(0) + '%,transparent)"';
+}
+function confOf(L, t){ return L.confs[String(t.conf)] || {short:'', name:''}; }
+function arrow(desc){ return desc ? ' ▼' : ' ▲'; }
+
+/* ---------- pictures: ESPN's, fetched by the reader's browser; the page stands without them ---------- */
+var UI = {logoBad:{}};
+UI.logoSrc = function(id, px, dark){ var n = px <= 32 ? 64 : px <= 100 ? 200 : 300; return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500' + (dark ? '-dark' : '') + '/' + id + '.png&w=' + n + '&h=' + n; };
+UI.bar = function(t){ return '<i class="scbar" style="background:' + (t && isHex(t.color) ? '#' + t.color : 'var(--muted)') + '"></i>'; };
+/* a team's logo, px wide; a team with no logo (or one ESPN did not answer for) gets a bar in its color. data-tm is bookkeeping for
+   the error handler below; it is not data-team, which would make the picture a link. */
+UI.logo = function(t, px, dark){
+  if (!t || !t.id || UI.logoBad[t.id]) return UI.bar(t);
+  return '<img class="tlogo" src="' + esc(UI.logoSrc(t.id, px, dark === undefined ? isDark() : dark)) + '" width="' + px + '" height="' + px + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="' + t.id + '" data-color="' + (isHex(t.color) ? t.color : '') + '">';
+};
+UI.watermark = function(t){ return !t || UI.logoBad['w' + t.id] ? '' : '<img class="tlogo wmark" src="' + esc(UI.logoSrc(t.id, 300, true)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="' + t.id + '" data-on="band">'; };
+UI.photo = function(pid){ return pid > 0 ? '<img class="pshot" src="https://a.espncdn.com/combiner/i?img=/i/headshots/' + META.headshots + '/players/full/' + pid + '.png&amp;w=350&amp;h=254" alt="" decoding="async" referrerpolicy="no-referrer">' : ''; };
+/* the colors of a band: the team's first color if white reads on it, else its second, else the first darkened until white does */
+UI.tones = function(t){
+  var a = isHex(t.color) ? hexRgb(t.color) : null, b = isHex(t.alt) ? hexRgb(t.alt) : null, white = [255, 255, 255];
+  var bg = a && contrast(a, white) >= 4.5 ? a : b && contrast(b, white) >= 4.5 ? b : (a || [15, 27, 51]), k = 0;
+  while (contrast(bg, white) < 4.5 && k++ < 30) bg = bg.map(function(v){ return Math.round(v * 0.92); });
+  /* the line under the band is whichever team color shows on it, or pale white when neither does (gold is kept for its three uses);
+     the second line of text is a little quieter than white only where that still reads */
+  var acc = [a, b].filter(function(c){ return c && contrast(c, bg) >= 2.2; })[0];
+  var quiet = bg.map(function(v){ return Math.round(v + (255 - v) * 0.86); }); if (contrast(quiet, bg) < 4.5) quiet = white;
+  return '--tb:rgb(' + bg.join(',') + ');--ta:' + (acc ? 'rgb(' + acc.join(',') + ')' : 'rgba(255,255,255,.6)') + ';--tm:rgb(' + quiet.join(',') + ')';
+};
+/* dress a band that is already on the page: the colors, the logo behind, the photo. Each is replaced only when the team or the
+   player changes, so re-rendering the text around them does not reload a picture. */
+UI.band = function(box, pid, t){
+  var look = t ? String(t.id) : '';
+  if (box.getAttribute('data-bandteam') !== look){
+    box.setAttribute('data-bandteam', look); box.style.cssText = t ? UI.tones(t) : '';
+    var w = box.querySelector('.wmark'); if (w) w.parentNode.removeChild(w);
+    if (t) box.insertAdjacentHTML('afterbegin', UI.watermark(t));
+  }
+  if (box.getAttribute('data-bandpid') !== String(pid || '')){
+    box.setAttribute('data-bandpid', String(pid || ''));
+    var old = box.querySelector('.pshot'); if (old) old.parentNode.removeChild(old);
+    var html = UI.photo(pid); box.classList.toggle('has-photo', !!html); if (html) box.insertAdjacentHTML('beforeend', html);
+  }
+};
+DOC.addEventListener('error', function(e){   /* error events do not bubble, so this listens on the way down */
+  var t = e.target; if (!t || t.tagName !== 'IMG') return;
+  if (t.classList.contains('pshot')){ if (t.parentNode){ t.parentNode.classList.remove('has-photo'); t.parentNode.removeChild(t); } return; }
+  if (!t.classList.contains('tlogo')) return;
+  /* the pale logo behind a band is another picture than the logo beside a name: one failing says nothing about the other */
+  if (t.classList.contains('wmark')){ UI.logoBad['w' + t.getAttribute('data-tm')] = 1; if (t.parentNode) t.parentNode.removeChild(t); return; }
+  UI.logoBad[t.getAttribute('data-tm')] = 1;
+  var c = t.getAttribute('data-color'), bar = DOC.createElement('i'); bar.className = 'scbar'; bar.style.background = c ? '#' + c : 'var(--muted)';
+  if (t.parentNode) t.parentNode.replaceChild(bar, t);
+}, true);
+function teamLink(t, px){
+  return '<span class="tm" data-team="' + t.id + '" role="link" tabindex="0">' + UI.logo(t, px) + (t.ap ? '<span class="ap" title="AP poll rank">' + t.ap + '</span>' : '') + '<span class="tn">' + esc(t.short) + '</span></span>';
+}
+
+/* ---------- state ---------- */
+var FAV = 0; try { FAV = +localStorage.getItem('ncaa-fav') || 0; } catch (e) {}
+/* dir and pdir: 1 is a column's natural order (the best first, or A to Z), -1 the reverse */
+var S = {tab:'ratings', season:META.current, conf:'', q:'', cols:'ratings', sort:'net', dir:1, team:0, who:'team', view:'zones', psort:'mpg', pdir:1, tick:0, last:null, step:false, want:null, wantWho:null};
+function league(){ return STORE.league[S.season]; }
+/* The team on show. A season that does not have the team asked for (it was not in Division I then, or the address names no team)
+   shows another, says so, and remembers the one asked for, so that going back to a season that has it brings it back. */
+function theTeam(L){
+  if (S.want && S.team === S.want.got && L.byId[S.want.team]){ S.team = S.want.team; S.want = null; }
+  var t = L.byId[S.team];
+  if (!t){
+    t = L.byId[FAV] || L.teams.filter(function(x){ return x.rank === 1; })[0] || L.teams[0];
+    if (S.team) S.want = {team:S.team, got:t.id, season:L.season};
+    S.team = t.id;
+  }
+  return t;
+}
+function nameOfTeam(id){ var n = ''; Object.keys(STORE.league).forEach(function(y){ var t = STORE.league[y].byId[id]; if (t) n = t.short; }); return n; }
+function swapNote(L, box){
+  var on = S.want && S.want.got === S.team && S.want.season === L.season, name = on ? nameOfTeam(S.want.team) : '';
+  box.hidden = !on;
+  if (on) box.textContent = (name ? name + ' has no Division I season in ' + L.label : 'No Division I team has that address in ' + L.label) + ', so this is ' + L.byId[S.team].short + '.';
+}
+
+/* ---------- menus ---------- */
+function fillSeasonMenus(){
+  var html = META.seasons.slice().reverse().map(function(y){ return '<option value="' + y + '">' + esc(META.labels[String(y)]) + '</option>'; }).join('');
+  each('[data-season-menu]', function(s){ if (!s.options.length) s.innerHTML = html; s.value = String(S.season); });
+}
+function fillTeamMenus(L){
+  if (!L._menu){
+    var groups = {}; L.teams.forEach(function(t){ var c = confOf(L, t).short || 'Other'; (groups[c] = groups[c] || []).push(t); });
+    L._menu = Object.keys(groups).sort(byName).map(function(c){
+      return '<optgroup label="' + esc(c) + '">' + groups[c].sort(function(a, b){ return byName(a.short, b.short); }).map(function(t){ return '<option value="' + t.id + '">' + esc(t.short) + '</option>'; }).join('') + '</optgroup>';
+    }).join('');
+  }
+  each('[data-team-menu]', function(s){ if (s.getAttribute('data-for') !== String(L.season)){ s.innerHTML = L._menu; s.setAttribute('data-for', String(L.season)); } s.value = String(S.team); });
+}
+
+/* ---------- Ratings ---------- */
+function renderRatings(){
+  var L = league(); if (!L) return;
+  el('rt-lede').textContent = 'Every Division I team in ' + L.label + ', rated on its points per 100 possessions with the schedule allowed for. Data through ' + fmtDayY(L.asof) + ' (' + num(L.games) + ' games).';
+  var cs = el('rt-conf');
+  if (cs.getAttribute('data-for') !== String(L.season)){
+    cs.innerHTML = '<option value="">All of Division I (' + L.teams.length + ' teams)</option>' + Object.keys(L.confs).sort(function(a, b){ return byName(L.confs[a].name, L.confs[b].name); }).map(function(k){
+      return '<option value="' + k + '">' + esc(L.confs[k].name) + ' (' + L.teams.filter(function(t){ return String(t.conf) === k; }).length + ')</option>'; }).join('');
+    cs.setAttribute('data-for', String(L.season));
+  }
+  if (S.conf && !L.confs[S.conf]) S.conf = '';
+  cs.value = S.conf;
+  each('input[name=rt-cols]', function(r){ r.checked = r.value === S.cols; });
+  var set = SETS[S.cols], q = S.q.trim().toLowerCase(), key = S.sort, text = key === 'team' || key === 'conf';
+  var rows = L.teams.filter(function(t){ return (!S.conf || String(t.conf) === S.conf) && (!q || (t.short + ' ' + t.name + ' ' + t.abbr).toLowerCase().indexOf(q) >= 0); });
+  var better = COLS[key] ? (COLS[key].d || 1) : 1;
+  var val = COLS[key] ? function(t){ return COLS[key].v(t, L); } :
+    key === 'rec' ? function(t){ return (t.w + t.l ? t.w / (t.w + t.l) : -1) + t.w / 1000; } :
+    function(t){ return (t.cw + t.cl ? t.cw / (t.cw + t.cl) : -1) + t.cw / 1000; };
+  rows.sort(function(a, b){
+    var r;
+    if (key === 'team') r = byName(a.short, b.short);
+    else if (key === 'conf') r = byName(confOf(L, a).short, confOf(L, b).short);
+    else { var x = val(a), y = val(b); if (!isFinite(x)) x = -1e9 * better; if (!isFinite(y)) y = -1e9 * better; r = (y - x) * better; }
+    return S.dir * r || a.rank - b.rank || byName(a.short, b.short);
+  });
+  function th(k, label, title, cls){
+    var on = S.sort === k, desc = (k === 'team' || k === 'conf') ? S.dir < 0 : S.dir * (COLS[k] ? (COLS[k].d || 1) : 1) > 0;
+    return '<th' + (cls ? ' class="' + cls + '"' : '') + (on ? ' aria-sort="' + (desc ? 'descending' : 'ascending') + '"' : '') + '><button type="button" class="sortbtn' + (on ? ' on' : '') + '" data-k="' + k + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(label) + (on ? arrow(desc) : '') + '</button></th>';
+  }
+  var ncol = 4 + (S.cols === 'ratings' ? 1 : 0) + set.length, head = '';
+  if (S.cols === 'factors') head += '<tr><th colspan="2"></th><th class="hs"></th><th></th><th class="grp" colspan="4">Offense</th><th class="grp" colspan="4">Defense</th></tr>';
+  head += '<tr><th class="l">#</th>' + th('team', 'Team', '', 'l') + th('conf', 'Conference', '', 'l hs') + th('rec', 'Record', 'All games, other divisions included');
+  if (S.cols === 'ratings') head += th('crec', 'Conf.', 'Games that count in the conference standings', 'hs');
+  head += set.map(function(k){ return th(k, COLS[k].l, COLS[k].t); }).join('') + '</tr>';
+  var body = rows.map(function(t){
+    return '<tr' + (t.id === FAV ? ' class="fav"' : '') + '><td class="l rk">' + t.rank + '</td><td class="l">' + teamLink(t, 22) + '</td><td class="l dim hs">' + esc(confOf(L, t).short) + '</td><td>' + t.w + '-' + t.l + '</td>' +
+      (S.cols === 'ratings' ? '<td class="hs">' + t.cw + '-' + t.cl + '</td>' : '') +
+      set.map(function(k){ var v = COLS[k].v(t, L); return '<td' + (k === 'net' ? ' class="b"' : '') + (t.id === FAV ? '' : heat(L, k, v)) + '>' + COLS[k].f(v) + '</td>'; }).join('') + '</tr>';   /* the reader's row is gold from end to end */
+  }).join('');
+  el('rt-table').innerHTML = '<thead>' + head + '</thead><tbody>' + (body || '<tr><td class="l" colspan="' + ncol + '">No team matches.</td></tr>') + '</tbody>';
+  el('rt-note').textContent = rows.length + ' of ' + L.teams.length + ' teams. The number at the left is the place by net rating among all of Division I. ' +
+    'Ratings use the ' + num(L.rated) + ' games between two Division I teams; an average offense scores ' + L.model.avg.toFixed(1) + ' per 100 possessions, and playing at home is worth ' + (2 * L.model.home * L.model.pace / 100).toFixed(1) + ' points a game. Red is better than average, blue worse; pace and schedule are colored high to low.';
+}
+
+/* ---------- Team ---------- */
+function renderTeam(){
+  var L = league(); if (!L) return;
+  var me = theTeam(L), tick = ++S.tick; fillTeamMenus(L);
+  UI.band(el('tm-band'), 0, me);
+  el('tm-name').textContent = me.name;
+  el('tm-meta').innerHTML = [confOf(L, me).name, L.label, me.w + '-' + me.l + (me.cw + me.cl ? ' (' + me.cw + '-' + me.cl + ' in conference)' : ''), me.ap ? 'AP No. ' + me.ap : ''].filter(Boolean).map(function(x){ return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ');
+  swapNote(L, el('tm-swap'));
+  var fb = el('tm-fav'), mine = me.id === FAV; fb.textContent = mine ? '★ My team' : '☆ Make this my team'; fb.classList.toggle('on', mine); fb.setAttribute('aria-pressed', mine ? 'true' : 'false');
+  function tile(k, label){ var v = COLS[k].v(me, L), r = colRank(L, k)[me.id]; return '<div class="tile"><b>' + COLS[k].f(v) + '</b><span>' + esc(label) + '</span><i' + (r === 1 ? ' class="first"' : '') + '>' + (r ? ord(r) + ' of ' + colStat(L, k).n : '') + '</i></div>'; }
+  el('tm-tiles').innerHTML = tile('net', 'Net rating') + tile('off', 'Offense, per 100') + tile('def', 'Defense, per 100') + tile('pace', 'Pace, per 40 min') + tile('sos', 'Schedule strength') +
+    '<div class="tile" id="tm-proj"><b>' + me.w + '-' + me.l + '</b><span>Record</span><i>&nbsp;</i></div>';
+  var rows = [['Shooting (eFG%)', 'efg', 'defg'], ['Turnovers per 100', 'tov', 'dtov'], ['Offensive rebounding', 'orb', 'dorb'], ['Free-throw rate', 'ftr', 'dftr']];
+  el('tm-factors').innerHTML = '<table><thead><tr><th class="l"></th><th>Offense</th><th>Place</th><th>Defense</th><th>Place</th><th>D-I average</th></tr></thead><tbody>' + rows.map(function(r){
+    var a = COLS[r[1]].v(me, L), b = COLS[r[2]].v(me, L), ra = colRank(L, r[1])[me.id], rb = colRank(L, r[2])[me.id];
+    return '<tr><td class="l">' + r[0] + '</td><td' + heat(L, r[1], a) + '>' + fix1(a) + '</td><td class="dim">' + (ra ? ord(ra) : '–') + '</td><td' + heat(L, r[2], b) + '>' + fix1(b) + '</td><td class="dim">' + (rb ? ord(rb) : '–') + '</td><td class="dim">' + fix1(colStat(L, r[1]).mean) + '</td></tr>';
+  }).join('') + '</tbody></table>';
+  el('tm-sched').innerHTML = '<p class="load">Loading the schedule…</p>'; el('tm-players').innerHTML = '<p class="load">Loading the players…</p>'; el('tm-profile').innerHTML = '<p class="load">Loading the shots…</p>'; el('tm-sched-note').textContent = '';
+  loadTeam(S.season, me.id).then(function(T){
+    if (tick !== S.tick) return;
+    var left = 0, pw = 0, other = 0;
+    var body = T.games.map(function(g){
+      var o = L.byId[g.o], open = g.o <= 0;   /* a side of a bracket not yet decided */
+      var name = o ? teamLink({id:o.id, short:o.short, color:o.color, ap:g.k || 0}, 20) : '<span class="tm">' + UI.bar(null) + '<span>' + esc((T.opps[String(g.o)] || {}).short || 'Team ' + g.o) + '</span></span>';
+      var res, p;
+      if (g.r) res = '<span class="nb"><span class="' + (g.r[0] > g.r[1] ? 'w' : 'lo') + '">' + (g.r[0] > g.r[1] ? 'W' : 'L') + '</span> ' + g.r[0] + '-' + g.r[1] + (g.ot ? ' (' + (g.ot > 1 ? g.ot : '') + 'OT)' : '') + '</span>';
+      else if (o){ p = MODEL.predict(L.model, me, o, g.s); left++; pw += p.win; res = '<span class="dim" title="This team’s chance to win, and the margin the ratings expect (plus as the favorite)"><span class="nb">' + chance(p.win) + '</span> <span class="nb">· ' + signed1(p.margin) + '</span></span>'; }
+      else { other++; res = '<span class="dim">' + (open ? '–' : 'Not rated') + '</span>'; }
+      var tags = (g.c ? '<span class="tag">Conf.</span>' : '') + (g.s === 'N' ? '<span class="tag">Neutral</span>' : '') + (g.sd ? '<span class="tag">' + g.sd + ' seed</span>' : '');
+      /* a desk has room for the tags beside the name and the event in a column of its own; a phone puts both on a line under the name */
+      return '<tr><td class="l dim">' + fmtDay(g.d) + '</td><td class="l opc"><div class="opp"><span class="dim">' + (g.s === 'A' ? 'at' : 'vs') + '</span>' + name + (o ? '<span class="dim" title="Place by net rating">' + ord(o.rank) + '</span>' : '') + (tags ? '<span class="dk">' + tags + '</span>' : '') + '</div>' +
+        (tags || g.n ? '<div class="sub ph">' + tags + esc(g.n || '') + '</div>' : '') + '</td><td class="l res">' + res + '</td><td class="l dim wrap dk">' + esc(g.n || '') + '</td></tr>';
+    }).join('');
+    el('tm-sched').innerHTML = '<table><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Result</th><th class="l dk">Event</th></tr></thead><tbody>' + (body || '<tr><td class="l" colspan="4">No games.</td></tr>') + '</tbody></table>';
+    el('tm-sched-note').textContent = 'The small number after an opponent is its place by net rating.' + (left ? ' A game still to come shows this team’s chance to win and the margin the ratings expect, plus as the favorite and minus as the underdog; those chances, added to the wins so far, are the projected record.' : '') + (other ? ' A game against a team from another division, or one not yet decided, has no rating and is left out of it.' : '');
+    var pj = el('tm-proj'), wins = Math.round(me.w + pw);
+    if (pj && left) pj.innerHTML = '<b>' + wins + '-' + (me.w + me.l + left - wins) + '</b><span>Projected record</span><i>' + left + ' rated game' + (left === 1 ? '' : 's') + ' to play' + (other ? ', ' + other + ' not rated' : '') + '</i>';
+    renderPlayers(T, me); renderProfile(L, T);
+  }).catch(function(e){ if (tick === S.tick){ loadFailed(el('tm-sched'), e); el('tm-players').innerHTML = ''; el('tm-profile').innerHTML = ''; } });
+}
+/* the team's shots by zone beside Division I's, and its opponents' percentage from each: here red is the better side for this team */
+function renderProfile(L, T){
+  var own = [], ag = [], i, s = T.shots, a = T.against;
+  for (i = 0; i < s.length; i += 4) own.push([s[i], s[i + 1], s[i + 2]]);
+  for (i = 0; i < a.length; i += 3) ag.push([a[i], a[i + 1], a[i + 2]]);
+  var o = tally(own), d = tally(ag), lg = leagueZones(L), lgTot = lg.reduce(function(x, z){ return x + z.a; }, 0);
+  function tint(z, g, flip){ var t = zoneTint(z, g); return t && t.alpha > 0.05 ? ' style="background:color-mix(in srgb,var(--' + ((flip ? !t.hot : t.hot) ? 'hot' : 'cold') + ') ' + Math.round(t.alpha * 70) + '%,transparent)"' : ''; }
+  el('tm-profile').innerHTML = '<table><thead><tr><th class="l">Zone</th><th>Share</th><th title="Every Division I team">D-I share</th><th>FG%</th><th title="Every Division I team, same zone">D-I FG%</th><th title="Opponents’ percentage against this team">Opp. FG%</th></tr></thead><tbody>' + MODEL.ZONES.map(function(name, k){
+    return '<tr><td class="l" title="' + esc(MODEL.ZONE_NOTE[k]) + '">' + name + '</td><td>' + pct(o.z[k].a, o.n) + '</td><td class="dim">' + pct(lg[k].a, lgTot) + '</td><td' + tint(o.z[k], lg[k], false) + '>' + pct(o.z[k].m, o.z[k].a) + '</td><td class="dim">' + pct(lg[k].m, lg[k].a) + '</td><td' + tint(d.z[k], lg[k], true) + '>' + pct(d.z[k].m, d.z[k].a) + '</td></tr>';
+  }).join('') + '</tbody></table>';
+}
+var PCOLS = [
+  ['gp', 'GP', 'Games played', function(p){ return p.gp; }, 0], ['gs', 'GS', 'Games started', function(p){ return p.gs; }, 0],
+  ['mpg', 'MIN', 'Minutes', function(p){ return p.min / p.gp; }, 1], ['ppg', 'PTS', 'Points', function(p){ return p.pts / p.gp; }, 1],
+  ['rpg', 'REB', 'Rebounds', function(p){ return (p.oreb + p.dreb) / p.gp; }, 1], ['apg', 'AST', 'Assists', function(p){ return p.ast / p.gp; }, 1],
+  ['spg', 'STL', 'Steals', function(p){ return p.stl / p.gp; }, 1], ['bpg', 'BLK', 'Blocks', function(p){ return p.blk / p.gp; }, 1],
+  ['tpg', 'TO', 'Turnovers', function(p){ return p.tov / p.gp; }, 1],
+  ['fg', 'FG%', 'Field-goal percentage', function(p){ return p.fga ? 100 * p.fgm / p.fga : NaN; }, 1], ['fg3', '3P%', 'Three-point percentage', function(p){ return p.fg3a ? 100 * p.fg3m / p.fg3a : NaN; }, 1],
+  ['ft', 'FT%', 'Free-throw percentage', function(p){ return p.fta ? 100 * p.ftm / p.fta : NaN; }, 1],
+  ['ts', 'TS%', 'True shooting: points per two shooting possessions (field-goal attempts plus 0.44 of free throws)', function(p){ var d = 2 * (p.fga + 0.44 * p.fta); return d ? 100 * p.pts / d : NaN; }, 1]
+];
+function renderPlayers(T, me){
+  var col = PCOLS.filter(function(c){ return c[0] === S.psort; })[0], ps = T.players.filter(function(p){ return p.gp > 0; });
+  ps.sort(function(a, b){
+    if (S.psort === 'name' || !col) return S.pdir * byName(a.name, b.name);
+    var x = col[3](a), y = col[3](b); return S.pdir * ((isFinite(y) ? y : -1) - (isFinite(x) ? x : -1)) || b.min - a.min;
+  });
+  var onName = S.psort === 'name';
+  var head = '<th class="l"' + (onName ? ' aria-sort="' + (S.pdir < 0 ? 'descending' : 'ascending') + '"' : '') + '><button type="button" class="sortbtn' + (onName ? ' on' : '') + '" data-pk="name">Player' + (onName ? arrow(S.pdir < 0) : '') + '</button></th>' + PCOLS.map(function(c){
+    var on = S.psort === c[0]; return '<th' + (on ? ' aria-sort="' + (S.pdir > 0 ? 'descending' : 'ascending') + '"' : '') + '><button type="button" class="sortbtn' + (on ? ' on' : '') + '" data-pk="' + c[0] + '" title="' + esc(c[2]) + '">' + c[1] + (on ? arrow(S.pdir > 0) : '') + '</button></th>';
+  }).join('');
+  var body = ps.map(function(p){
+    return '<tr><td class="l"><span data-pid="' + p.id + '" data-of="' + me.id + '" role="link" tabindex="0"><b>' + esc(p.name) + '</b></span> <span class="dim">' + esc([p.no ? '#' + p.no : '', p.pos].filter(Boolean).join(' ')) + '</span></td>' +
+      PCOLS.map(function(c){ var v = c[3](p); return '<td>' + (isFinite(v) ? (c[4] ? v.toFixed(1) : v) : '–') + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  el('tm-players').innerHTML = '<table id="tm-ptable"><thead><tr>' + head + '</tr></thead><tbody>' + (body || '<tr><td class="l" colspan="' + (PCOLS.length + 1) + '">No box scores yet.</td></tr>') + '</tbody></table>';
+  S.roster = {T:T, me:me};
+}
+
+/* ---------- Shot Charts ---------- */
+var DEPTH = 36;   /* feet of court drawn, from the baseline */
+function shotSet(T){
+  var out = [], s, i;
+  if (S.who === 'opp'){ s = T.against; for (i = 0; i < s.length; i += 3) out.push([s[i], s[i + 1], s[i + 2]]); return out; }
+  var pi = -2; if (S.who !== 'team'){ pi = -3; T.players.forEach(function(p, j){ if (p.id === S.who) pi = j; }); }
+  s = T.shots; for (i = 0; i < s.length; i += 4) if (pi === -2 || s[i + 3] === pi) out.push([s[i], s[i + 1], s[i + 2]]);
+  return out;
+}
+function playerName(team, pid){   /* from any season of that team already loaded */
+  var n = ''; Object.keys(STORE.team).forEach(function(k){ if (k.split('/')[1] === String(team)) STORE.team[k].players.forEach(function(p){ if (p.id === pid) n = p.name; }); }); return n;
+}
+function emptyZones(){ return MODEL.ZONES.map(function(){ return {a:0, m:0}; }); }
+function tally(shots){
+  var z = emptyZones(), side = [{a:0, m:0}, {a:0, m:0}], far = 0;
+  shots.forEach(function(s){
+    var k = MODEL.zone(s[0], s[1], s[2] & 2), made = s[2] & 1; z[k].a++; z[k].m += made;
+    if (k === 3){ var c = side[s[0] < 25 ? 0 : 1]; c.a++; c.m += made; }
+    if (s[1] + META.hoop > DEPTH) far++;
+  });
+  return {z:z, side:side, far:far, n:shots.length};
+}
+function leagueZones(L){
+  if (L._zones) return L._zones;
+  var z = emptyZones();
+  L.grid.forEach(function(c){ var a = z[MODEL.zone(c[0], c[1], 0)], b = z[MODEL.zone(c[0], c[1], 2)]; a.a += c[2]; a.m += c[3]; b.a += c[4]; b.m += c[5]; });
+  return L._zones = z;
+}
+function zoneTint(own, lg){   /* how a zone is colored: FG% against the Division I average from the same zone; five attempts before any color */
+  if (own.a < 5 || !lg.a) return null;
+  var diff = 100 * (own.m / own.a - lg.m / lg.a);
+  return {hot: diff > 0, alpha: Math.min(Math.abs(diff) / 12, 1) * 0.62, diff: diff};
+}
+function renderShots(){
+  var L = league(); if (!L) return;
+  var me = theTeam(L), tick = ++S.tick; fillTeamMenus(L);
+  each('input[name=sh-view]', function(r){ r.checked = r.value === S.view; });
+  el('sh-zones').innerHTML = '<p class="load">Loading the shots…</p>';
+  loadTeam(S.season, me.id).then(function(T){
+    if (tick !== S.tick) return;
+    var who = el('sh-who'), shooters = {}, i; for (i = 3; i < T.shots.length; i += 4) shooters[T.shots[i]] = (shooters[T.shots[i]] || 0) + 1;
+    /* everyone who has played is in the menu, a player with no shot yet included: his name on the team page has to open something */
+    var list = T.players.map(function(p, j){ return {p:p, n:shooters[j] || 0}; }).sort(function(a, b){ return b.n - a.n || b.p.min - a.p.min; });
+    /* a player asked for who is not on this team in this season: the team's shots, a note, and his name kept for a season that has him */
+    var onTeam = function(id){ return list.some(function(x){ return x.p.id === id; }); }, sw = el('sh-swap');
+    if (S.wantWho && S.wantWho.team === me.id && S.who === 'team' && onTeam(S.wantWho.who)){ S.who = S.wantWho.who; S.wantWho = null; }
+    if (S.who !== 'team' && S.who !== 'opp' && !onTeam(S.who)){ S.wantWho = {who:S.who, team:me.id, season:L.season, name:playerName(me.id, S.who)}; S.who = 'team'; }
+    var away = S.wantWho && S.wantWho.team === me.id && S.wantWho.season === L.season && S.who === 'team';
+    if (S.want && S.want.got === S.team && S.want.season === L.season) swapNote(L, sw);
+    else { sw.hidden = !away; if (away) sw.textContent = (S.wantWho.name || 'That player') + ' has no game for ' + me.short + ' in ' + L.label + ', so these are the team’s shots.'; }
+    who.innerHTML = '<option value="team">' + esc(me.short) + ', all shots</option><option value="opp">Opponents against ' + esc(me.short) + '</option><optgroup label="Players">' + list.map(function(x){ return '<option value="' + x.p.id + '">' + esc(x.p.name) + ' (' + x.n + ')</option>'; }).join('') + '</optgroup>';
+    who.value = String(S.who);
+    var player = S.who !== 'team' && S.who !== 'opp' ? T.players.filter(function(p){ return p.id === S.who; })[0] : null;
+    var shots = shotSet(T), tl = tally(shots), lg = leagueZones(L), made = tl.z.reduce(function(a, z){ return a + z.m; }, 0);
+    UI.band(el('sh-band'), player ? player.id : 0, me);
+    el('sh-name').textContent = player ? player.name : S.who === 'opp' ? me.short + ' defense' : me.short;
+    el('sh-meta').innerHTML = [player ? me.short : S.who === 'opp' ? 'shots by opponents' : 'team offense', L.label, num(tl.n) + ' shot' + (tl.n === 1 ? '' : 's')].map(function(x){ return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ');
+    var tot = tl.n, lgTot = lg.reduce(function(a, z){ return a + z.a; }, 0), pts = 0, lgPts = 0, lgMade = 0;
+    var body = MODEL.ZONES.map(function(name, k){
+      var z = tl.z[k], g = lg[k], val = k >= 3 ? 3 : 2, t = zoneTint(z, g); pts += z.m * val; lgPts += g.m * val; lgMade += g.m;
+      return '<tr><td class="l" title="' + esc(MODEL.ZONE_NOTE[k]) + '">' + name + '</td><td>' + z.m + '-' + z.a + '</td><td' + (t && t.alpha > 0.05 ? ' style="background:color-mix(in srgb,var(--' + (t.hot ? 'hot' : 'cold') + ') ' + Math.round(t.alpha * 70) + '%,transparent)"' : '') + '><b>' + pct(z.m, z.a) + '</b></td><td class="dim">' + pct(g.m, g.a) + '</td><td>' + pct(z.a, tot) + '</td><td class="dim">' + pct(g.a, lgTot) + '</td><td>' + (z.a ? (z.m * val / z.a).toFixed(2) : '–') + '</td></tr>';
+    }).join('');
+    body += '<tr><td class="l"><b>All shots</b></td><td>' + made + '-' + tl.n + '</td><td><b>' + pct(made, tl.n) + '</b></td><td class="dim">' + pct(lgMade, lgTot) + '</td><td>' + (tot ? '100.0' : '–') + '</td><td class="dim">100.0</td><td>' + (tl.n ? (pts / tl.n).toFixed(2) : '–') + '</td></tr>';
+    el('sh-zones').innerHTML = '<table><thead><tr><th class="l">Zone</th><th>Made</th><th>FG%</th><th title="Every Division I team, same zone">D-I FG%</th><th>Share</th><th title="Every Division I team">D-I share</th><th title="Points per shot">Pts/shot</th></tr></thead><tbody>' + body + '</tbody></table>';
+    el('sh-note').textContent = 'Division I takes ' + (lgTot ? (lgPts / lgTot).toFixed(2) : '–') + ' points from an average shot. A zone is colored once it has five attempts: red above the Division I percentage from there, blue below. Locations are the scorer’s, to the nearest foot; whether a shot is a three is the scorer’s call, not the location’s.' +
+      (tl.far ? ' ' + tl.far + ' shot' + (tl.far === 1 ? '' : 's') + ' from beyond ' + DEPTH + ' feet ' + (tl.far === 1 ? 'is' : 'are') + ' counted and not drawn.' : '');
+    el('sh-legend').innerHTML = S.view === 'zones'
+      ? '<span><i class="sw" style="background:var(--hot)"></i>above the Division I percentage</span><span><i class="sw" style="background:var(--cold)"></i>below</span><span>made of attempted in each zone</span>'
+      : '<span><i class="dotk made"></i>made</span><span><i class="dotk"></i>missed</span><span>each shot is moved a little within its square foot so that shots from one spot can be told apart</span>';
+    S.last = {shots:shots, tl:tl, lg:lg};
+    drawChart(shots, tl, lg);
+    el('court').setAttribute('aria-label', 'Shot chart: ' + el('sh-name').textContent + ', ' + L.label + ', ' + tl.n + ' shots, ' + pct(made, tl.n) + ' percent made');
+    keepHash();
+  }).catch(function(e){ if (tick === S.tick) loadFailed(el('sh-zones'), e); });
+}
+function drawChart(shots, tl, lg){
+  var cv = el('court'), wrap = el('court-wrap'), M = 1, W = Math.max(280, Math.min((wrap.clientWidth || 628) - 28, 680)), SC = W / (50 + 2 * M), H = Math.round((DEPTH + 2 * M) * SC);
+  var dpr = Math.min(window.devicePixelRatio || 1, 3), ctx = cv.getContext('2d'); if (!ctx) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  var HOOP = META.hoop, ARC = META.arc, CX = META.corner, JY = HOOP + Math.sqrt(ARC * ARC - (25 - CX) * (25 - CX));   /* where the straight corner line meets the arc */
+  function P(x, y){ return [(x + M) * SC, (DEPTH + M - y) * SC]; }   /* x across, y from the baseline; the baseline is at the bottom */
+  var ink = cssVar('--ink', '#0F1B33'), muted = cssVar('--muted', '#5A6880'), court = cssVar('--court', '#FBFCFE'), cline = cssVar('--cline', '#7A8AA3'), hot = cssVar('--hot', '#D9431E'), cold = cssVar('--cold', '#2B63B9');
+  var h = P(25, HOOP), A0 = Math.atan2(-(JY - HOOP), -(25 - CX)), A1 = Math.atan2(-(JY - HOOP), 25 - CX), p = P(0, DEPTH), q = P(50, 0), a, b;
+  function line(){ var s = P(CX, 0), j = P(CX, JY), e = P(50 - CX, 0); ctx.beginPath(); ctx.moveTo(s[0], s[1]); ctx.lineTo(j[0], j[1]); ctx.arc(h[0], h[1], ARC * SC, A0, A1, false); ctx.lineTo(e[0], e[1]); }
+  function disc(r){ ctx.beginPath(); ctx.arc(h[0], h[1], r * SC, 0, 2 * Math.PI); }
+  /* a zone is first cleared to the court's color, then tinted, so that each one shows its own color and not the one beneath it */
+  function fillZone(shape, t){
+    ctx.globalAlpha = 1; ctx.fillStyle = court; shape();
+    if (t && t.alpha > 0.02){ ctx.globalAlpha = t.alpha; ctx.fillStyle = t.hot ? hot : cold; shape(); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = court; ctx.fillRect(p[0], p[1], q[0] - p[0], q[1] - p[1]);
+  if (S.view === 'zones'){
+    ctx.save(); ctx.beginPath(); ctx.rect(p[0], p[1], q[0] - p[0], q[1] - p[1]); ctx.clip();
+    fillZone(function(){ ctx.fillRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); }, zoneTint(tl.z[4], lg[4]));
+    a = P(0, JY); b = P(CX, 0); fillZone(function(){ ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }, zoneTint(tl.side[0], lg[3]));
+    var c = P(50 - CX, JY), d = P(50, 0); fillZone(function(){ ctx.fillRect(c[0], c[1], d[0] - c[0], d[1] - c[1]); }, zoneTint(tl.side[1], lg[3]));
+    fillZone(function(){ line(); ctx.closePath(); ctx.fill(); }, zoneTint(tl.z[2], lg[2]));
+    ctx.save(); line(); ctx.closePath(); ctx.clip();
+    fillZone(function(){ disc(10); ctx.fill(); }, zoneTint(tl.z[1], lg[1]));
+    fillZone(function(){ disc(4.5); ctx.fill(); }, zoneTint(tl.z[0], lg[0]));
+    ctx.restore(); ctx.restore();
+  }
+  /* the court: sidelines and baseline, the lane, the three-point line, the backboard and the hoop */
+  ctx.strokeStyle = cline; ctx.lineWidth = Math.max(1.25, SC * 0.14); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath(); a = P(0, DEPTH); ctx.moveTo(a[0], a[1]); a = P(0, 0); ctx.lineTo(a[0], a[1]); a = P(50, 0); ctx.lineTo(a[0], a[1]); a = P(50, DEPTH); ctx.lineTo(a[0], a[1]); ctx.stroke();
+  a = P(19, 19); b = P(31, 0); ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+  line(); ctx.stroke();
+  ctx.beginPath(); a = P(22, 4); ctx.moveTo(a[0], a[1]); a = P(28, 4); ctx.lineTo(a[0], a[1]); ctx.stroke();
+  disc(0.75); ctx.stroke();
+  if (S.view === 'zones'){
+    /* the two zone edges the court has no line for */
+    ctx.save(); ctx.beginPath(); ctx.rect(p[0], p[1], q[0] - p[0], q[1] - p[1]); ctx.clip();
+    ctx.setLineDash([SC * 0.5, SC * 0.5]); ctx.lineWidth = Math.max(1, SC * 0.08); disc(10); ctx.stroke(); disc(4.5); ctx.stroke(); ctx.restore();
+    /* on a narrow chart the corner strips and the circle at the rim have room for the percentage alone; the counts are in the table */
+    var tight = SC < 8.5, big = Math.max(11, Math.round(SC * 1.5)), small = Math.max(9, Math.round(SC * 0.98));
+    var label = function(z, x, y, turn, alone){
+      var at = P(x, y); ctx.save(); ctx.translate(at[0], at[1]); if (turn) ctx.rotate(turn); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = ink; ctx.font = '700 ' + big + 'px "Source Sans 3", system-ui, sans-serif'; ctx.fillText(z.a ? Math.round(100 * z.m / z.a) + '%' : '–', 0, alone || turn ? 0 : -small * 0.55);
+      if (!alone){ ctx.font = '600 ' + small + 'px "Source Sans 3", system-ui, sans-serif'; ctx.fillText(z.m + ' of ' + z.a, 0, turn ? big * 0.95 : big * 0.55); }   /* in the ink color: the muted one is lost on a strongly tinted zone */
+      ctx.restore();
+    };
+    label(tl.z[4], 25, 31.8); label(tl.z[2], 25, 22.4); label(tl.z[1], 25, tight ? 13.3 : 12.9); label(tl.z[0], 25, HOOP + (tight ? 2.1 : 2.5), 0, tight);
+    label(tl.side[0], CX * (tight ? 0.5 : 0.34), JY * 0.5, -Math.PI / 2, tight); label(tl.side[1], 50 - CX * (tight ? 0.5 : 0.34), JY * 0.5, Math.PI / 2, tight);
+  } else {
+    a = P(25, 19); ctx.beginPath(); ctx.arc(a[0], a[1], 6 * SC, Math.PI, 2 * Math.PI); ctx.stroke();
+    var r = Math.max(2.2, SC * 0.36);
+    ctx.lineWidth = Math.max(1, r * 0.42);
+    shots.forEach(function(s, i){
+      var yb = s[1] + HOOP; if (yb > DEPTH) return;
+      /* a fixed nudge inside the square foot, from the shot's place in the list: the same picture every time */
+      var jx = ((i * 7919) % 97) / 97 - 0.5, jy = ((i * 104729) % 89) / 89 - 0.5, at = P(Math.min(50, Math.max(0, s[0] + jx * 0.8)), Math.max(0, yb + jy * 0.8));
+      ctx.beginPath(); ctx.arc(at[0], at[1], r, 0, 2 * Math.PI);
+      if (s[2] & 1){ ctx.globalAlpha = 0.85; ctx.fillStyle = ink; ctx.fill(); } else { ctx.globalAlpha = 0.6; ctx.strokeStyle = muted; ctx.stroke(); }
+    });
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- About ---------- */
+function renderAbout(){
+  var L = STORE.league[META.current], t = META.test, m = L.model;
+  var html = '<h2>What this is</h2><p>' + esc(META.name) + ', from ESPN’s play-by-play, box scores and schedules as the sportsdataverse project republishes them every day. It is a sibling of the NBA dashboard and is built the same way: one page, rebuilt from the public files, with nothing typed in by hand.</p>' +
+    '<p>Data through ' + fmtDayY(L.asof) + '. The page was built on ' + fmtDayY(META.built.slice(0, 10)) + '.</p>' +
+    '<h2>The ratings</h2><p>With ' + L.teams.length + ' teams and schedules that barely overlap, points scored and allowed say as much about who a team played as about the team. So every team has an offense and a defense rating, in points per 100 possessions against an average Division I team, fitted to every game between two Division I teams at once, with an allowance for playing at home (worth ' + (2 * m.home * m.pace / 100).toFixed(1) + ' points a game in ' + L.label + '). The net rating is the two together.</p>' +
+    '<ul class="about"><li>A possession is counted from the box score: field-goal attempts, less offensive rebounds, plus turnovers, plus 0.475 of free-throw attempts. Each game uses the average of the two teams’ counts.</li>' +
+    '<li>Every offense and defense rating is pulled toward a starting point with the weight of ' + Math.round(m.lambda) + ' possessions, about two games, so that a team that has played three games is not rated on three games alone.</li>' +
+    '<li>The starting point is ' + Math.round(m.carry * 100) + '% of the team’s rating the season before. A team with no season before starts at average, and a team that has not played yet is rated at its starting point.</li>' +
+    '<li>The home edge is pulled toward last season’s. In November the good teams are at home to the weak ones, and a home edge fitted freely takes the credit for it.</li>' +
+    '<li>Pace is pulled toward the average pace with the weight of ' + m.paceGames + ' games, and carries nothing over from the season before.</li>' +
+    '<li>A game against a team from another division counts in the record and nowhere in the ratings.</li>' +
+    '<li>An upcoming game’s margin is the difference in net ratings, at the two teams’ pace, plus the home edge; the chance to win treats final margins as spread about that by ' + m.sigma + ' points.</li></ul>';
+  if (t){
+    var dates = Object.keys(t.byDate);
+    html += '<h3>How well they predict</h3><p>Tested on games the fit had not seen: for each of ' + t.seasons.length + ' seasons (' + t.seasons.map(function(y){ return (y - 1) + '-' + String(y).slice(2); }).join(', ') + ') the ratings were fitted on the games before each of ' + dates.length + ' dates (' + dates.join(', ') + ') and asked about every game from that date to the next, ' + num(t.games) + ' games in all.</p>' +
+      '<div class="tscroll"><table><thead><tr><th class="l">Method</th><th class="wrap">Average miss, points</th><th class="wrap">Winner picked</th></tr></thead><tbody>' +
+      '<tr><td class="l wrap"><b>These ratings</b></td><td><b>' + t.ratings.miss.toFixed(2) + '</b></td><td><b>' + t.ratings.right.toFixed(1) + '%</b></td></tr>' +
+      '<tr><td class="l wrap">Points per 100 possessions, schedule ignored</td><td>' + t.noSchedule.miss.toFixed(2) + '</td><td>' + t.noSchedule.right.toFixed(1) + '%</td></tr>' +
+      '<tr><td class="l wrap">No rating: the home team by the usual edge</td><td>' + t.homeOnly.miss.toFixed(2) + '</td><td>' + t.homeOnly.right.toFixed(1) + '%</td></tr></tbody></table></div>' +
+      '<p class="smn">Run on ' + fmtDayY(t.run) + '. The test is rating_test.py in the repository; it is rerun before the settings change.</p>';
+  }
+  html += '<h2>Things to keep in mind</h2><ul class="about">' +
+    '<li>ESPN covers every game that involves a Division I team. A school from another division appears only as an opponent, a few times a season, so there is no Division II or III here yet.</li>' +
+    '<li>Shot locations are the scorer’s, to the nearest foot, and many layups and dunks are placed on the same few spots beside the hoop. The zones are wide for that reason.</li>' +
+    '<li>The season before the first one shown is used only as the starting point of the ratings.</li>' +
+    '<li>The team logos and the player photos are ESPN’s. They are the only pictures the page does not carry itself: your browser fetches them from ESPN’s image server. If they do not come, a team gets a bar in its color and a band stands without its photo.</li>' +
+    '<li>Not here yet, compared with the NBA dashboard: a Today tab, league leaders, on/off and lineup figures, projections of the conference races and the tournament field, and the page’s colors following your team.</li></ul>';
+  if (META.notes && META.notes.length) html += '<h2>Notes from the last build</h2><ul class="about">' + META.notes.map(function(n){ return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
+  el('about-body').innerHTML = html;
+}
+
+/* ---------- moving about ---------- */
+var VIEWS = {ratings:renderRatings, team:renderTeam, shots:renderShots, about:renderAbout};
+function hashOf(){
+  var q = [];
+  if (S.season !== META.current) q.push('s=' + S.season);
+  if (S.tab === 'ratings'){ if (S.conf) q.push('c=' + S.conf); if (S.cols !== 'ratings') q.push('v=' + S.cols); }
+  if (S.tab === 'team' && S.team) q.push('t=' + S.team);
+  if (S.tab === 'shots'){ if (S.team) q.push('t=' + S.team); if (S.who !== 'team') q.push('p=' + S.who); if (S.view !== 'zones') q.push('v=' + S.view); }
+  return '#' + S.tab + (q.length ? '?' + q.join('&') : '');
+}
+/* The address follows the view. Moving to another tab, team or player adds a step to the browser's history, so Back returns to
+   where the reader was; a sort, a filter or a season only rewrites the step they are on. */
+function keepHash(){
+  var h = hashOf(), step = S.step; S.step = false;
+  if (location.hash === h) return;
+  try { if (step) history.pushState(null, '', h); else history.replaceState(null, '', h); } catch (e) { location.hash = h; }
+}
+function render(){
+  fillSeasonMenus();
+  var L = league();
+  if (!L){
+    var want = S.season;
+    loadLeague(want).then(function(){ if (S.season === want) render(); }).catch(function(e){
+      S.season = META.current; render(); el('loadnote').hidden = false;
+      el('loadnote').textContent = 'The ' + META.labels[String(want)] + ' season could not be loaded (' + (e && e.message || e) + '). The page keeps each season in files of its own, so it has to be opened from a web address, not from a saved copy.';
+    });
+    return;
+  }
+  if (L.season !== META.current) el('loadnote').hidden = true;   /* a season other than the one in the page loaded: an earlier failure is over */
+  each('[role=tabpanel]', function(s){ s.hidden = s.id !== 'view-' + S.tab; });
+  each('.tabs button', function(b){ b.setAttribute('aria-selected', b.getAttribute('data-tab') === S.tab ? 'true' : 'false'); });
+  VIEWS[S.tab](); keepHash();
+}
+function show(tab){ var moved = S.tab !== tab; if (moved) S.step = true; S.tab = tab; render(); if (moved && window.scrollTo) window.scrollTo(0, 0); }
+function readHash(){
+  var m = /^#([a-z]+)(?:\?(.*))?$/.exec(location.hash || ''), q = {};
+  if (!m || !VIEWS[m[1]]) return false;
+  (m[2] || '').split('&').forEach(function(kv){ var i = kv.indexOf('='); if (i > 0){ try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) {} } });
+  S.tab = m[1];
+  S.season = META.seasons.indexOf(+q.s) >= 0 ? +q.s : META.current;
+  if (S.tab === 'ratings'){ S.conf = q.c && /^\d+$/.test(q.c) ? q.c : ''; S.cols = q.v === 'factors' ? 'factors' : 'ratings'; if (COLS[S.sort] && SETS[S.cols].indexOf(S.sort) < 0){ S.sort = SETS[S.cols][0]; S.dir = 1; } }
+  if (q.t && /^\d+$/.test(q.t)){ S.team = +q.t; S.want = null; S.wantWho = null; }
+  if (S.tab === 'shots'){ S.who = q.p === 'opp' ? 'opp' : q.p && /^\d+$/.test(q.p) ? +q.p : 'team'; S.view = q.v === 'shots' ? 'shots' : 'zones'; }
+  return true;
+}
+/* a name marked data-team opens that team's page; one marked data-pid opens that player's shot chart (data-of is his team).
+   One handler for the mouse and one for the keyboard, both through here, so the two cannot disagree. */
+function openFromLink(t){
+  var pid = t.getAttribute('data-pid'), team = t.getAttribute('data-team');
+  S.want = null; S.wantWho = null; S.step = true;
+  if (pid){ S.team = +t.getAttribute('data-of'); S.who = +pid; show('shots'); }
+  else if (team){ S.team = +team; show('team'); }
+}
+
+/* ---------- wiring ---------- */
+DOC.addEventListener('click', function(e){ var t = e.target.closest ? e.target.closest('[data-pid],[data-team]') : null; if (t) openFromLink(t); });
+DOC.addEventListener('keydown', function(e){ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[data-pid],[data-team]')){ e.preventDefault(); openFromLink(e.target); } });
+each('.tabs button', function(b){ b.addEventListener('click', function(){ show(b.getAttribute('data-tab')); }); });
+each('[data-season-menu]', function(s){ s.addEventListener('change', function(){ S.season = +s.value; render(); }); });
+each('[data-team-menu]', function(s){ s.addEventListener('change', function(){ S.team = +s.value; S.want = null; S.wantWho = null; S.step = true; if (S.tab === 'shots') S.who = 'team'; render(); }); });
+el('rt-conf').addEventListener('change', function(e){ S.conf = e.target.value; render(); });
+el('rt-q').addEventListener('input', function(e){ S.q = e.target.value; renderRatings(); });
+each('input[name=rt-cols]', function(r){ r.addEventListener('change', function(){ if (!r.checked) return; S.cols = r.value; if (COLS[S.sort] && SETS[S.cols].indexOf(S.sort) < 0){ S.sort = SETS[S.cols][0]; S.dir = 1; } render(); }); });
+el('rt-table').addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('.sortbtn') : null; if (!b) return;
+  var k = b.getAttribute('data-k'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = 1; }
+  renderRatings();
+  var again = el('rt-table').querySelector('.sortbtn[data-k="' + k + '"]'); if (again && again.focus) again.focus();
+});
+el('tm-players').addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('.sortbtn') : null; if (!b || !S.roster) return;
+  var k = b.getAttribute('data-pk'); if (S.psort === k) S.pdir = -S.pdir; else { S.psort = k; S.pdir = 1; }
+  renderPlayers(S.roster.T, S.roster.me);
+  var again = el('tm-players').querySelector('.sortbtn[data-pk="' + k + '"]'); if (again && again.focus) again.focus();
+});
+el('tm-fav').addEventListener('click', function(){ FAV = FAV === S.team ? 0 : S.team; try { if (FAV) localStorage.setItem('ncaa-fav', String(FAV)); else localStorage.removeItem('ncaa-fav'); } catch (e) {} render(); });
+el('tm-shots').addEventListener('click', function(){ S.who = 'team'; S.wantWho = null; show('shots'); });
+el('sh-who').addEventListener('change', function(e){ var v = e.target.value; S.who = v === 'team' || v === 'opp' ? v : +v; S.wantWho = null; S.step = true; render(); });
+each('input[name=sh-view]', function(r){ r.addEventListener('change', function(){ if (r.checked){ S.view = r.value; render(); } }); });
+/* the team a typed name means: the name itself, then a name that starts with it, then one that holds it; the best team of several */
+function findTeam(text){
+  var L = STORE.league[META.current], q = plain(text); if (!q) return null;
+  var names = function(t){ return [plain(t.short), plain(t.name), plain(t.abbr)]; }, best = function(list){ return list.sort(function(a, b){ return a.rank - b.rank; })[0]; };
+  return best(L.teams.filter(function(t){ return names(t).indexOf(q) >= 0; })) ||
+         best(L.teams.filter(function(t){ var n = names(t); return n[0].indexOf(q) === 0 || n[1].indexOf(q) === 0; })) ||
+         best(L.teams.filter(function(t){ var n = names(t); return n[0].indexOf(q) > 0 || n[1].indexOf(q) > 0; })) || null;
+}
+function goSearch(){
+  var box = el('mast-q'), t = findTeam(box.value), none = !!box.value.trim() && !t;
+  box.parentNode.classList.toggle('miss', none); if (none) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
+  el('mast-miss').hidden = !none; el('mast-miss').textContent = none ? 'No Division I team is called “' + box.value.trim() + '”.' : '';
+  if (t){ S.team = t.id; S.want = null; S.wantWho = null; S.season = META.current; S.step = true; box.value = ''; show('team'); }
+}
+el('mast-q').addEventListener('input', function(){ el('mast-q').parentNode.classList.remove('miss'); el('mast-q').removeAttribute('aria-invalid'); el('mast-miss').hidden = true; });
+el('mast-q').addEventListener('change', goSearch);
+el('mast-q').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); goSearch(); } });
+window.addEventListener('hashchange', function(){ if (location.hash === hashOf()) return; if (!readHash()) S.tab = 'ratings'; render(); });
+var resizeT = 0; window.addEventListener('resize', function(){ clearTimeout(resizeT); resizeT = setTimeout(function(){ if (S.tab === 'shots' && S.last) drawChart(S.last.shots, S.last.tl, S.last.lg); }, 120); });
+if (window.matchMedia){ var mq = window.matchMedia('(prefers-color-scheme: dark)'), again = function(){ render(); }; if (mq.addEventListener) mq.addEventListener('change', again); else if (mq.addListener) mq.addListener(again); }
+
+/* ---------- start ---------- */
+(function(){
+  var L = STORE.league[META.current];
+  el('mast-sub').textContent = 'Division I men · ' + META.labels[String(META.current)];
+  el('teamlist').innerHTML = L.teams.slice().sort(function(a, b){ return byName(a.short, b.short); }).map(function(t){ return '<option value="' + esc(t.short) + '">'; }).join('');
+  if (FAV && !L.byId[FAV]) FAV = 0;   /* a stored team this season does not have */
+  var days = Math.floor((Date.now() - Date.parse(META.built)) / 864e5);
+  if (days >= 2){ el('notice').hidden = false; el('notice').textContent = 'This page was last rebuilt ' + days + ' days ago, on ' + fmtDayY(META.built.slice(0, 10)) + ', so the newest games are missing.'; }
+  S.team = FAV || 0;
+  readHash(); render();
+  /* a chart drawn before the page's typeface arrived has its labels in another: draw it again when the typeface is in */
+  if (DOC.fonts && DOC.fonts.load) Promise.all([DOC.fonts.load('700 16px "Source Sans 3"'), DOC.fonts.load('600 12px "Source Sans 3"')]).then(function(){ if (S.tab === 'shots' && S.last) drawChart(S.last.shots, S.last.tl, S.last.lg); }, function(){});
+})();
+window.NCAA_APP = {state:S, show:show, store:STORE, model:MODEL, ui:UI, render:render};
+})();
+</script>
+</body>
+</html>

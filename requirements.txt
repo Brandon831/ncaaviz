@@ -1,0 +1,8 @@
+# Exact versions, so that a new release cannot break the build on its own: the same ones the NBA dashboard builds on.
+# Dependabot proposes updates once a month as pull requests, and check.yml tests each before it is merged.
+pandas==3.1.2
+numpy==2.5.5
+pyarrow==26.0.1
+# what pandas itself needs, pinned for the same reason
+python-dateutil==4.0.0
+tzdata==2026.6
